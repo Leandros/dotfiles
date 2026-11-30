@@ -683,6 +683,17 @@ New link or system file: install function, `check_link` or `cmp` check in
   The `WinResized` right after a `VimResized` does not save, so repeated
   toggles do not drift. Other tabs scale on `TabEnter`. Not `wincmd =`: it
   drops sizes set by hand.
+- rustaceanvim: the user's fork `leandros/rustaceanvim`, branch
+  `reuse_client_v9.2.2` (v9.2.2 plus the fork's commits; source in
+  `~/github/rustaceanvim`, `upstream` = mrcjkb). One client per Cargo root
+  (2026-11-30): upstream adds a new root to any running client as a
+  workspace folder, which put `src/service_impl.rs` into the `xtask`
+  client (two rust-analyzers flychecking one crate, clippy warnings
+  missing) and, before, mixed targets in `~/github/reflowcontroller`
+  (`host/`, `cross/`, `shared/` each set `cargo.target` in their own
+  `.vscode/settings.json`). Each root's settings come from codesettings,
+  whose `root_dir` searches `.vscode` upward from the buffer. Bootstrap
+  installs the commit in `lazy-lock.json`.
 - Neogit is installed. Diffview is a Neogit dependency only; upstream has no
   commits since 2024-06-13.
 - Headless tests: `nvim --headless +"luafile t.lua"` loads the full config.

@@ -2617,7 +2617,7 @@ local spec = {
     -- "mrcjkb/rustaceanvim",
     -- version = "^8",
     "leandros/rustaceanvim",
-    branch = "reuse_client_v8.0.4",
+    branch = "reuse_client_v9.2.2",
     -- For development:
     -- dir = vim.fs.joinpath(os.getenv("HOME"), "/github/rustaceanvim"),
     lazy = false, -- This plugin is already lazy
