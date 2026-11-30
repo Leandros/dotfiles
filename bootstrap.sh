@@ -323,6 +323,14 @@ link() {
     ln -s "$src" "$dst"
 }
 
+# Group membership applies at the next login.
+add_user_to_group() {
+    local group="$1"
+    id -nG "$USER_NAME" | tr ' ' '\n' | grep -qx "$group" && return
+    $SUDO usermod -aG "$group" "$USER_NAME"
+    log "added $USER_NAME to group $group; log in again for it to apply"
+}
+
 # Check out a repository at a fixed commit. Fetches only that commit.
 git_pin() {
     local url="$1" dir="$2" ref="$3"
@@ -1272,6 +1280,42 @@ install_codelldb() {
 }
 
 # =============================================================================
+# KVM / libvirt
+# =============================================================================
+# Local VMs (k3s and the like) with virsh, virt-install and qemu-img. The
+# packages enable the daemon: Fedora and EL9 the modular sockets
+# (virtqemud, virtnetworkd, ...), Debian and Ubuntu libvirtd. Group libvirt:
+# qemu:///system without sudo (polkit rule); kvm: /dev/kvm, 0660 on Debian.
+# Amazon Linux: no libvirt in AL2023, EC2 has no nested KVM; macOS: no KVM.
+install_virt() {
+    local gui=""
+    desktop_requested && gui="virt-manager"
+    case "$DISTRO" in
+        debian|ubuntu)
+            local qemu="qemu-system-x86"
+            [[ "$ARCH" == aarch64 ]] && qemu="qemu-system-arm qemu-efi-aarch64"
+            # shellcheck disable=SC2086 # $qemu, $gui: words to split
+            $SUDO env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \
+                -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold \
+                $qemu qemu-utils libvirt-daemon-system libvirt-clients virtinst $gui
+            ;;
+        fedora|rhel)
+            # libvirt-daemon-kvm: the QEMU driver only (libvirt adds Xen,
+            # VirtualBox, ...); config-network: the NAT network "default".
+            # shellcheck disable=SC2086 # $gui: may be empty
+            $SUDO dnf install -y -q \
+                libvirt-daemon-kvm libvirt-daemon-config-network virt-install qemu-img $gui
+            ;;
+        *)
+            log "no KVM/libvirt on $DISTRO"
+            return
+            ;;
+    esac
+    add_user_to_group libvirt
+    add_user_to_group kvm
+}
+
+# =============================================================================
 # Python
 # =============================================================================
 readonly UV_SYSTEM_PYTHON_DIR="$PREFIX/share/uv/python"
@@ -1631,10 +1675,7 @@ install_xremap() {
         $SUDO udevadm control --reload-rules 2>/dev/null || true
         $SUDO udevadm trigger 2>/dev/null || true
     fi
-    if ! id -nG "$USER_NAME" | tr ' ' '\n' | grep -qx "$XREMAP_INPUT_GROUP"; then
-        $SUDO usermod -aG "$XREMAP_INPUT_GROUP" "$USER_NAME"
-        log "added $USER_NAME to group $XREMAP_INPUT_GROUP; log in again for it to apply"
-    fi
+    add_user_to_group "$XREMAP_INPUT_GROUP"
 }
 
 # NetworkManager GUI; no distro packages it, so cargo builds it. Build needs
@@ -2911,6 +2952,9 @@ report() {
         print_version rust-analyzer "$CARGO_HOME_DIR/bin/rust-analyzer" --version
         print_version lspmux lspmux --version
         print_version codelldb cat "$(codelldb_dir)/.bootstrap-version"
+        if command -v virsh >/dev/null; then
+            print_version libvirt virsh --version
+        fi
     fi
     if desktop_requested; then
         print_version wezterm wezterm --version
@@ -2984,6 +3028,7 @@ run_all() {
     step tree-sitter install_tree_sitter
     step eza install_eza
     category_step devtools lspmux setup_lspmux
+    category_step devtools virt install_virt
     step sshd install_sshd_conf
     step node install_node
     step python install_python

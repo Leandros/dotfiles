@@ -167,8 +167,37 @@ if [[ -d /etc/ssh/sshd_config.d ]] && sudo -n grep -qE '^Include .*sshd_config\.
     rm -rf "$key_dir"
 fi
 
+# KVM/libvirt (devtools): distros where bootstrap installs it.
+virt_expected=0
+grep -qE '^ID="?(debian|ubuntu|fedora|rocky|rhel|almalinux)"?$' /etc/os-release && virt_expected=1
+
+check_virt() {
+    local tool group
+    for tool in virsh virt-install qemu-img; do
+        if command -v "$tool" >/dev/null; then
+            ok "virt: $tool"
+        else
+            fail "virt: $tool missing"
+        fi
+    done
+    for group in libvirt kvm; do
+        if id -nG "$USER" | tr ' ' '\n' | grep -qx "$group"; then
+            ok "user in group $group"
+        else
+            fail "user not in group $group: $(id -nG "$USER")"
+        fi
+    done
+}
+
 # Dev tools: only with the devtools category.
 check_devtools() {
+    if [[ $virt_expected -eq 1 ]]; then
+        check_virt
+    elif command -v virsh >/dev/null; then
+        fail "virsh installed on a distro without the virt step"
+    else
+        ok "no virt tools on this distro"
+    fi
     check_version lazygit "version=$LAZYGIT_VERSION" lazygit --version
     check_version direnv  "$DIRENV_VERSION" direnv version
     check_version just    "just $JUST_VERSION" just --version
@@ -253,6 +282,11 @@ check_no_devtools() {
         /etc/systemd/system/lspmux.service "$HOME/.local/share/nvim/lazy/vimspector/gadgets/linux/CodeLLDB"; do
         check_absent devtools "$path"
     done
+    if command -v virsh >/dev/null; then
+        fail "virsh installed without devtools"
+    else
+        ok "no virsh without devtools"
+    fi
     local components
     components="$("$HOME/.cargo/bin/rustup" component list --installed --toolchain stable 2>/dev/null || true)"
     if grep -qE '^(rust-analyzer|llvm-tools)' <<< "$components"; then
