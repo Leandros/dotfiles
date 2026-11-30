@@ -693,6 +693,21 @@ New link or system file: install function, `check_link` or `cmp` check in
   The `WinResized` right after a `VimResized` does not save, so repeated
   toggles do not drift. Other tabs scale on `TabEnter`. Not `wincmd =`: it
   drops sizes set by hand.
+- Files changed outside nvim (2026-11-30): a language server takes an open
+  buffer's text, not the disk's, and nvim's own focus check reloads only
+  visible buffers (tested with a focus-in sequence through tmux), so
+  rust-analyzer missed definitions (a `mod` line added by an agent to a
+  file open in a hidden buffer) until the buffer was entered. A
+  FocusGained autocmd ("Reload buffers changed outside nvim") runs
+  `checktime` for every loaded, unmodified file buffer; no timer (the
+  user: idle load, battery). Needs focus events (tmux `focus-events on`).
+  FastFold's FileType and BufWritePost hooks (`windo`, `wincmd w`) left
+  the autocmd window that nvim reloads a hidden buffer in; nvim then
+  skipped the buffer's `on_reload` callbacks, the LSP client sent no
+  didClose/didOpen, and the server kept the old text for good. Its plugin
+  config replaces both hooks at VimEnter with ones that skip the autocmd
+  window (`win_gettype()`). Test: `test/nvim-external-reload/test.sh`;
+  checked end to end through lspmux (workspace symbol of the new module).
 - rustaceanvim: the user's fork `leandros/rustaceanvim`, branch
   `reuse_client_v9.2.2` (v9.2.2 plus the fork's commits; source in
   `~/github/rustaceanvim`, `upstream` = mrcjkb). One client per Cargo root
@@ -724,7 +739,8 @@ New link or system file: install function, `check_link` or `cmp` check in
   language line, inline code and headings had ColorColumn and Diff*
   backgrounds), `test/nvim-split-resize/test.sh` (private tmux server, resizes its
   window around nvim and checks the split sizes),
-  `test/nvim-rust-indent/test.sh` (a line after a comment
+  `test/nvim-external-reload/test.sh` (hidden buffers reloaded on focus with
+  their callbacks, unsaved ones kept), `test/nvim-rust-indent/test.sh` (a line after a comment
   block with parentheses indents 4: rust.vim's indent finds comments by
   regex syntax items, and with only tree-sitter highlighting it counted the
   comment's `(` as code and indented 8).

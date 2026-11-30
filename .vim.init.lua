@@ -570,6 +570,25 @@ do
 end
 
 -- ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+-- ┃           Reload buffers changed outside nvim           ┃
+-- ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+-- On focus nvim checks the timestamps of visible buffers only, so a file
+-- another program changed (an agent in another tmux pane) stayed stale in a
+-- hidden buffer until it was entered. A language server takes an open
+-- buffer's text, not the disk's: rust-analyzer missed a `mod` line added to
+-- a hidden buffer's file. On focus, check every loaded file buffer; skip
+-- those with unsaved changes (checktime would prompt) and deleted files
+-- (E211). Needs focus events (tmux: focus-events on).
+autocmd(nil, { "FocusGained" }, "*", function()
+  for _, buf in ipairs(vim.api.nvim_list_bufs()) do
+    if vim.api.nvim_buf_is_loaded(buf) and vim.bo[buf].buftype == "" and not vim.bo[buf].modified then
+      local name = vim.api.nvim_buf_get_name(buf)
+      if name ~= "" and vim.uv.fs_stat(name) then vim.cmd.checktime(buf) end
+    end
+  end
+end)
+
+-- ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 -- ┃                   Set 80 column limit                   ┃
 -- ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
 -- Set 80 column limit
@@ -1612,6 +1631,27 @@ local spec = {
   {
     "Konfekt/FastFold",
     init = function() vim.g.fastfold_fold_command_suffixes = {} end,
+    config = function()
+      -- FastFold's FileType and BufWritePost hooks run `windo` and `wincmd
+      -- w`. For a hidden buffer nvim runs autocommands in its autocmd
+      -- window, which `wincmd w` cannot return to: after a reload of a
+      -- hidden buffer (checktime) the current buffer was another one, and
+      -- nvim then skipped the buffer's reload callbacks, so language
+      -- servers kept the old text. Skip the hooks in the autocmd window.
+      -- FastFold creates its hooks at VimEnter.
+      vim.api.nvim_create_autocmd("VimEnter", {
+        once = true,
+        callback = function()
+          vim.api.nvim_clear_autocmds({ group = "FastFoldEnter", event = { "FileType", "BufWritePost" } })
+          vim.api.nvim_create_autocmd({ "FileType", "BufWritePost" }, {
+            group = "FastFoldEnter",
+            callback = function()
+              if vim.fn.win_gettype() ~= "autocmd" then vim.cmd("FastFoldUpdate") end
+            end,
+          })
+        end,
+      })
+    end,
   },
   { "mhinz/vim-grepper" },
   { "maxbrunsfeld/vim-yankstack" },
