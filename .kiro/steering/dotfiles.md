@@ -656,7 +656,16 @@ New link or system file: install function, `check_link` or `cmp` check in
   `signcolumn = "number"` and `cursorline`, so sign groups need `Cul` variants.
   Plugin groups (flash.nvim) go in `on_highlights`: a mode change loads the
   colorscheme again and drops groups set once in a plugin config (light mode
-  lost the flash backdrop). Test: `test/nvim-theme/test.sh`.
+  lost the flash backdrop). LeaderF (2026-11-30): its statusline palette
+  `autoload/leaderf/colorscheme/<colors_name>.vim`, which also holds the
+  selected line's color (`Lf_hl_cursorline`), reads `&background` once when
+  sourced, and LeaderF's ColorScheme autocmd (registered at the first
+  picker, so after the config's) reapplies it: the selected line kept the
+  old mode's color. The config's ColorScheme autocmd sources it again,
+  only when loaded (`exists()`: reading an autoload variable through
+  `vim.g` sources the script, and at startup, before LeaderF is on the
+  runtimepath, Vim remembers the miss for good). Test:
+  `test/nvim-theme/test.sh`.
 - gitsigns:
   - Pin >= `ef707fb`. It has `75a6649`: before it, one error in the watcher
     handler stopped all refreshes of the buffer until `:e`.

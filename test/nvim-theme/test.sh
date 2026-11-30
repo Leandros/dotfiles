@@ -92,6 +92,32 @@ flash_run() {
     tr -d '\n' < "$OUT"
 }
 
+# Prints Lf_hl_cursorline's foreground (LeaderF's selected line) for the
+# mode at start, then after the desktop change. LeaderF registers its
+# ColorScheme autocmd (instance.py) when a picker first opens, so after the
+# config's; it reapplies the statusline palette of g:colors_name, which
+# autoload/leaderf/colorscheme/solarized.vim builds from &background once.
+leaderf_run() {
+    : > "$OUT"
+    START="$1" CHANGE="$2" PATH="$STUBS:$PATH" timeout 30 nvim --headless -u "$INIT" \
+        --cmd "autocmd VimEnter * ++once lua vim.defer_fn(function()
+            local function fg()
+              return string.format('#%06x', vim.api.nvim_get_hl(0, { name = 'Lf_hl_cursorline' }).fg or 0)
+            end
+            -- Set by LeaderF's Python side when a picker opens.
+            vim.g.Lf_DefaultMode = vim.g.Lf_DefaultMode or 'FullPath'
+            vim.fn['leaderf#colorscheme#highlight']('File', vim.api.nvim_get_current_buf())
+            vim.cmd([[autocmd ColorScheme * call leaderf#colorscheme#highlight('File', bufnr())]])
+            local f = io.open('$OUT', 'w')
+            f:write(fg(), ' ')
+            vim.wait(3000, function() return vim.o.background ~= '$3' end)
+            f:write(fg(), '\n')
+            f:close()
+            vim.cmd('qa!')
+        end, 100)" > /dev/null 2>&1 || true
+    tr -d '\n' < "$OUT"
+}
+
 main() {
     command -v nvim >/dev/null || { echo "SKIP: nvim not installed"; exit 0; }
     write_stub
@@ -107,6 +133,9 @@ main() {
     # The colorscheme reload on a change must keep the flash.nvim groups.
     expect "flash colors: dark, then light" "same same" "$(flash_run prefer-dark prefer-light dark)"
     expect "flash colors: light, then dark" "same same" "$(flash_run prefer-light prefer-dark light)"
+    # Solarized's selected line: base3 on dark, base03 on light.
+    expect "LeaderF selected line: light, then dark" "#002b36 #fdf6e3" "$(leaderf_run prefer-light prefer-dark light)"
+    expect "LeaderF selected line: dark, then light" "#fdf6e3 #002b36" "$(leaderf_run prefer-dark prefer-light dark)"
 
     exit "$FAILED"
 }

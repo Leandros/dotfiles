@@ -1077,6 +1077,18 @@ vim.api.nvim_create_autocmd({ "ColorScheme" }, {
     else
       setup_highlights_light()
     end
+    -- LeaderF's palette for this colorscheme (autoload/leaderf/colorscheme/
+    -- <name>.vim) picks its colors by &background once, when first loaded,
+    -- and LeaderF's own ColorScheme autocmd (registered later, so it runs
+    -- after this one) reapplies it: the selected line kept the old mode's
+    -- color. Load it again for the new background.
+    -- exists(), not vim.g: reading an autoload variable sources its script,
+    -- and at startup (before LeaderF is on the runtimepath) Vim would
+    -- remember the miss and never load it.
+    local name = vim.g.colors_name
+    if name and vim.fn.exists("g:leaderf#colorscheme#" .. name .. "#palette") == 1 then
+      vim.cmd("runtime autoload/leaderf/colorscheme/" .. name .. ".vim")
+    end
   end,
 })
 
