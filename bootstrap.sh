@@ -2062,6 +2062,22 @@ install_logind_conf() {
     log "installed $dst; applies after a reboot"
 }
 
+# Screen locker PAM (pam-conf/<locker>): the password before the
+# fingerprint. The packages' "auth include login" reaches system-auth, which
+# runs pam_fprintd first, so a typed password waited up to 30 s for a finger.
+readonly PAM_CONF_DIR="/etc/pam.d"
+
+install_lock_pam() {
+    local name="$1"
+    local src="$DOTFILES_DIR/pam-conf/$name" dst="$PAM_CONF_DIR/$name"
+    cmp -s "$src" "$dst" 2>/dev/null && return
+    $SUDO install -D -m 0644 "$src" "$dst"
+    if have restorecon; then
+        $SUDO restorecon "$dst"
+    fi
+    log "installed $dst"
+}
+
 # NVIDIA power options (modprobe-conf/nvidia-power.conf): S0ix and saved
 # video memory, so the GPU powers off in suspend. Only where an NVIDIA
 # display controller (PCI class 0x03xxxx) exists. The saved video memory
@@ -2430,6 +2446,7 @@ setup_xorg() {
     fi
     install_xorg_conf
     install_logind_conf
+    install_lock_pam i3lock
     enable_sshd_home
     install_sleep_hook
     install_nvidia_power
@@ -2783,6 +2800,7 @@ setup_wayland() {
     install_swaytiles
     install_eww
     install_logind_conf
+    install_lock_pam swaylock
     enable_sshd_home
     install_sleep_hook
     install_nvidia_power

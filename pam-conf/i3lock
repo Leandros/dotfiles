@@ -1,0 +1,14 @@
+# PAM for the i3lock screen locker; installed to /etc/pam.d/i3lock by bootstrap.sh
+# (replaces the package's "auth include login").
+#
+# The password first: system-auth (authselect with-fingerprint) runs
+# pam_fprintd first, and i3lock starts PAM only after Enter with the typed
+# password, so a password waited up to 30 s for a finger before pam_unix
+# checked it. Fingerprint: Enter on the empty field, then the sensor. A
+# wrong password falls through to the sensor (10 s). "-auth": no error
+# where fprintd-pam is not installed. Auth only, as the package's file.
+auth    required    pam_env.so
+auth    required    pam_faildelay.so delay=2000000
+auth    sufficient  pam_unix.so
+-auth   sufficient  pam_fprintd.so timeout=10
+auth    required    pam_deny.so

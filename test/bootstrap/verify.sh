@@ -303,6 +303,16 @@ else
     check_no_devtools
 fi
 
+# Screen locker PAM: password before fingerprint (pam-conf/).
+check_lock_pam() {
+    local name="$1"
+    if cmp -s "$D/pam-conf/$name" "/etc/pam.d/$name" && [[ ! -L "/etc/pam.d/$name" ]]; then
+        ok "pam.d/$name installed"
+    else
+        fail "pam.d/$name missing or differs"
+    fi
+}
+
 # Desktop checks: distros where bootstrap installs a desktop (Xorg: RHEL only
 # up to 9; sway: Fedora 43 and newer).
 xorg_expected=0
@@ -636,6 +646,7 @@ check_wayland() {
     check_link "$HOME/.config/sway-easyfocus" "$D/.config/sway-easyfocus"
     check_link "$HOME/.config/systemd/user/sway-session.target" "$D/.config/systemd/user/sway-session.target"
     check_link "$HOME/.config/xkb" "$D/xkb"
+    check_lock_pam swaylock
     # lightdm runs these, so they are root copies, not links into the home.
     for pair in "sway-session:/usr/local/bin/sway-session:755" \
         "sway-dotfiles.desktop:/usr/share/wayland-sessions/sway-dotfiles.desktop:644"; do
@@ -795,6 +806,7 @@ if [[ $xorg_expected -eq 1 ]]; then
     check_link "$HOME/bin/xrdp-keys" "$D/bin/xrdp-keys"
     check_link "$HOME/.config/xremap" "$D/.config/xremap"
     check_link "$HOME/.config/autorandr/postswitch" "$D/.config/autorandr/postswitch"
+    check_lock_pam i3lock
     case "$os_id" in
         fedora|rocky|almalinux|centos|rhel)
             if cmp -s "$D/xinitrc-d/90-xprofile.sh" /etc/X11/xinit/xinitrc.d/90-xprofile.sh \

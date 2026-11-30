@@ -61,6 +61,7 @@ Read before changes to `bootstrap.sh`, its tests, or any tool config. The
 | `xkb/symbols/usuml` | hand-written: `us(basic)` plus ä ö ü (Shift: Ä Ö Ü) on right Alt + a, o, u (`level3(ralt_switch)`); for the ErgoDox, which sends US keys (2026-11-25) |
 | `xorg-conf/*.conf` | `/etc/X11/xorg.conf.d/` (root copy) |
 | `sshd-conf/50-color-scheme.conf` | `/etc/ssh/sshd_config.d/` (root copy, Linux, where sshd_config includes the directory; not AL2) |
+| `pam-conf/{swaylock,i3lock}` | `/etc/pam.d/` (root copies, `install_lock_pam`: i3lock with the Xorg desktop, swaylock with sway; replace the packages' `auth include login`, updates leave `.rpmnew`). Password before fingerprint (2026-11-30): `system-auth` (authselect `with-fingerprint`) runs `pam_fprintd` first, and the lockers start PAM only after Enter with the typed password, so a password waited up to 30 s (pam_fprintd's `timeout`) on "verifying". Now `pam_unix`, then `-auth pam_fprintd timeout=10` (fingerprint: Enter on the empty field, then the sensor; a wrong password waits 10 s or a finger). Bypasses system-auth: authselect features (faillock, sssd) do not reach the lock screens. Test: `test/lock-pam/test.sh` (pamtester in fedora:45, pam_fprintd swapped for a pam_exec stub) |
 | `logind-conf/50-lid-suspend.conf` | `/etc/systemd/logind.conf.d/` (root copy, applies after reboot) |
 | `modprobe-conf/nvidia-power.conf` | `/etc/modprobe.d/` (root copy, both desktops, only with an NVIDIA display controller: PCI vendor `0x10de`, class `0x03*`; options: S0ix power management, runtime D3 (`NVreg_DynamicPowerManagement=0x02`), video memory saved to `/var/tmp` across suspend (`PreserveVideoMemoryAllocations`, `TemporaryFilePath`); `install_nvidia_power` also enables the driver's `nvidia-suspend`/`nvidia-resume`/`nvidia-hibernate` units where installed: `PreserveVideoMemoryAllocations` needs them; test `test/nvidia-power/test.sh`; applies after reboot; `restorecon` on every run, also when the file is current: a copy made by hand kept `user_home_t`, which SELinux keeps from `systemd-modules-load`) |
 | `modprobe-conf/thinkpad-fan.conf` | `/etc/modprobe.d/` (root copy, both desktops, ThinkPads only: `is_thinkpad`, DMI `product_version`; `options thinkpad_acpi fan_control=1` for `bin/fan`; applies after reboot; same `install_modprobe_conf` as nvidia-power.conf: install, then `restorecon` on every run) |
@@ -585,7 +586,7 @@ New link or system file: install function, `check_link` or `cmp` check in
   `test/sway-easyfocus-patch/test.sh` (network, cargo, gtk4 headers),
   `test/xwayland-satellite-patch/test.sh` (docker, network),
   `test/vmware-ungrab/test.sh` (docker for the X part),
-  `test/thinkpad-fan/test.sh`,
+  `test/thinkpad-fan/test.sh`, `test/lock-pam/test.sh` (docker),
   `test/autorandr-hook/test.sh`,
   `test/input-restore/test.sh`,
   `test/fetch/test.sh` (`fetch_unpack` must die on a failed download: it runs
