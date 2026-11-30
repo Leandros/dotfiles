@@ -89,8 +89,8 @@ Report, Main.
   steps. Env: `BOOTSTRAP_CATEGORIES`, `BOOTSTRAP_XORG=1` (adds `desktop`;
   the prompt still runs), `BOOTSTRAP_DPI_SCALE`, `BOOTSTRAP_NONINTERACTIVE=1`,
   `BOOTSTRAP_DOTFILES_REPO`, `BOOTSTRAP_DOTFILES_REF`.
-- Categories: `basic` always; `devtools` (lazygit, direnv, just, typst, rust-analyzer,
-  lspmux, codelldb, KVM/libvirt), `desktop` (the Xorg/i3 desktop) and `desktop-wayland`
+- Categories: `basic` always; `devtools` (lazygit, direnv, just, typst, stylua,
+  rust-analyzer, lspmux, codelldb, KVM/libvirt), `desktop` (the Xorg/i3 desktop) and `desktop-wayland`
   (sway, Fedora 43+ only: `wayland_supported`) are optional; both desktops
   can be installed together. `choose_categories` in `main` sets `CATEGORIES` from `BOOTSTRAP_CATEGORIES`
   (`all`, `""`), else a menu on a terminal, else basic only. Desktop is not
@@ -640,7 +640,8 @@ New link or system file: install function, `check_link` or `cmp` check in
 ## Neovim (`.vim.init.lua`)
 
 - Format with stylua (`.stylua.toml`: width 140, `collapse_simple_statement
-  = "Always"`). The file has old stylua diffs. Check only the changed lines;
+  = "Always"`; bootstrap installs it with devtools, `STYLUA_VERSION`, the
+  release's static musl build on Linux). The file has old stylua diffs. Check only the changed lines;
   do not reformat the file.
 - Keyboard layout is Bone 2 (some comments wrongly say Colemak): `b r n s` =
   left up down right, `gn`/`gr` = `gj`/`gk`, `(`/`)` = half page, `S-n`/`S-r`
@@ -671,6 +672,17 @@ New link or system file: install function, `check_link` or `cmp` check in
   `WinClosed` autocmd restores it (q, `:q`, `quit_on_open`).
   `:NvimTreeKeepLayoutToggle` turns it off. Cause: `adaptive_size` and
   nvim-tree's `vsp` + `wincmd H`; `noequalalways` does not help.
+- Split proportions (2026-11-30): on a terminal resize (sway fullscreen
+  toggle) nvim gives every added or removed row and column to the last
+  window, and a shrink past its size takes rows from the others for good
+  (measured: top splits 10 -> 8 after a brief 12-line terminal). The
+  `config.keep_split_proportions` block saves the layout on `WinResized`
+  (a user's split, close or resize) and on `VimResized` scales every split
+  from it through `winlayout()` (the last child of each row or column takes
+  the remainder; `winfixwidth`/`winfixheight` windows keep their size).
+  The `WinResized` right after a `VimResized` does not save, so repeated
+  toggles do not drift. Other tabs scale on `TabEnter`. Not `wincmd =`: it
+  drops sizes set by hand.
 - Neogit is installed. Diffview is a Neogit dependency only; upstream has no
   commits since 2024-06-13.
 - Headless tests: `nvim --headless +"luafile t.lua"` loads the full config.
@@ -689,7 +701,9 @@ New link or system file: install function, `check_link` or `cmp` check in
   (LSP-style markdown float, `buftype nofile`: render-markdown renders it
   but paints no background other than NormalFloat; code blocks, the
   language line, inline code and headings had ColorColumn and Diff*
-  backgrounds), `test/nvim-rust-indent/test.sh` (a line after a comment
+  backgrounds), `test/nvim-split-resize/test.sh` (private tmux server, resizes its
+  window around nvim and checks the split sizes),
+  `test/nvim-rust-indent/test.sh` (a line after a comment
   block with parentheses indents 4: rust.vim's indent finds comments by
   regex syntax items, and with only tree-sitter highlighting it counted the
   comment's `(` as code and indented 8).

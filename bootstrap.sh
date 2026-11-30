@@ -82,6 +82,8 @@ readonly DIRENV_VERSION="2.38.2"
 readonly JUST_VERSION="1.59.0"
 # https://github.com/typst/typst/releases
 readonly TYPST_VERSION="0.15.1"
+# https://github.com/JohnnyMorganz/StyLua/releases
+readonly STYLUA_VERSION="2.6.0"
 # https://github.com/jarun/nnn/releases (nnn/nnn-keybindings.patch must apply)
 readonly NNN_VERSION="5.3"
 # https://nodejs.org/dist/index.json (v20.x)
@@ -1048,6 +1050,18 @@ install_just() {
     dir="$(fetch_unpack "$GITHUB/casey/just/releases/download/$JUST_VERSION/just-$JUST_VERSION-$target.tar.gz")"
     install_bin_from "$dir" just
     mark_current just "$JUST_VERSION"
+}
+
+# Lua formatter for .vim.init.lua (.stylua.toml). Linux: the static musl
+# build (AL2's glibc 2.26 too); macOS: Apple Silicon.
+install_stylua() {
+    is_current stylua "$STYLUA_VERSION" "$PREFIX/bin/stylua" && return
+    local asset="linux-$ARCH-musl"
+    [[ "$OS" == "macos" ]] && asset="macos-aarch64"
+    local dir
+    dir="$(fetch_unpack "$GITHUB/JohnnyMorganz/StyLua/releases/download/v$STYLUA_VERSION/stylua-$asset.zip")"
+    install_bin_from "$dir" stylua
+    mark_current stylua "$STYLUA_VERSION"
 }
 
 install_typst() {
@@ -2949,6 +2963,7 @@ report() {
         print_version direnv direnv version
         print_version just just --version
         print_version typst typst --version
+        print_version stylua stylua --version
         print_version rust-analyzer "$CARGO_HOME_DIR/bin/rust-analyzer" --version
         print_version lspmux lspmux --version
         print_version codelldb cat "$(codelldb_dir)/.bootstrap-version"
@@ -3023,6 +3038,7 @@ run_all() {
     category_step devtools direnv install_direnv
     category_step devtools just install_just
     category_step devtools typst install_typst
+    category_step devtools stylua install_stylua
     step rust install_rust
     category_step devtools rust-analyzer install_rust_analyzer
     step tree-sitter install_tree_sitter

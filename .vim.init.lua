@@ -463,6 +463,113 @@ autocmd(augrp_ftcxx, { "FileType" }, "cpp", function() vim.opt_local.foldmethod 
 autocmd(augrp_ftcxx, { "BufRead" }, "*.cxx,*.hxx,*.cpp,*.hpp", function() vim.cmd("normal zM") end)
 
 -- ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+-- ┃           Keep split proportions on resize              ┃
+-- ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+-- On a terminal resize (sway fullscreen toggle) nvim gives every added or
+-- removed row and column to the last window, and a shrink past its size
+-- takes rows from the others for good. Instead, scale each split from the
+-- layout the user last made. Test: test/nvim-split-resize/test.sh.
+do
+  local snaps = {} -- tabpage -> { lines, columns, sizes = { [win] = { width, height } } }
+  local terminal_resized = false
+
+  local function take(tab)
+    local sizes = {}
+    for _, win in ipairs(vim.api.nvim_tabpage_list_wins(tab)) do
+      if vim.api.nvim_win_get_config(win).relative == "" then
+        sizes[win] = { vim.api.nvim_win_get_width(win), vim.api.nvim_win_get_height(win) }
+      end
+    end
+    snaps[tab] = { lines = vim.o.lines, columns = vim.o.columns, sizes = sizes }
+  end
+
+  local function first_leaf(node)
+    while node[1] ~= "leaf" do
+      node = node[2][1]
+    end
+    return node[2]
+  end
+
+  local function restore(tab)
+    local snap = snaps[tab]
+    if not snap then return end
+    local scale = {
+      vim.o.columns / snap.columns,
+      (vim.o.lines - vim.o.cmdheight) / (snap.lines - vim.o.cmdheight),
+    }
+    -- axis 1: width, 2: height. Fixed windows (nvim-tree) keep their size.
+    local function size(win, axis)
+      local old = snap.sizes[win]
+      if not old or not vim.api.nvim_win_is_valid(win) then return end
+      local fixed = axis == 1 and vim.wo[win].winfixwidth or axis == 2 and vim.wo[win].winfixheight
+      if fixed then return old[axis] end
+      return math.max(1, math.floor(old[axis] * scale[axis] + 0.5))
+    end
+    local function walk(node)
+      if node[1] == "leaf" then return end
+      local axis = node[1] == "col" and 2 or 1
+      -- Size every child but the last, which takes the remainder.
+      for i = 1, #node[2] - 1 do
+        local win = first_leaf(node[2][i])
+        local n = size(win, axis)
+        if n and axis == 2 then
+          vim.api.nvim_win_set_height(win, n)
+        elseif n then
+          vim.api.nvim_win_set_width(win, n)
+        end
+      end
+      for _, child in ipairs(node[2]) do
+        walk(child)
+      end
+    end
+    walk(vim.fn.winlayout(vim.api.nvim_tabpage_get_number(tab)))
+  end
+
+  local augrp_split = vim.api.nvim_create_augroup("config.keep_split_proportions", { clear = true })
+  vim.api.nvim_create_autocmd("VimResized", {
+    group = augrp_split,
+    callback = function()
+      terminal_resized = true
+      restore(vim.api.nvim_get_current_tabpage())
+    end,
+  })
+  -- A split, close or resize by the user sets the proportions. The WinResized
+  -- after a terminal resize (nvim's and our adjustment) does not: the next
+  -- resize scales from the user's layout again, without rounding drift.
+  vim.api.nvim_create_autocmd("WinResized", {
+    group = augrp_split,
+    callback = function()
+      if terminal_resized then
+        terminal_resized = false
+        return
+      end
+      take(vim.api.nvim_get_current_tabpage())
+    end,
+  })
+  -- nvim resized the other tabs too, the last window way.
+  vim.api.nvim_create_autocmd("TabEnter", {
+    group = augrp_split,
+    callback = function()
+      local tab = vim.api.nvim_get_current_tabpage()
+      if snaps[tab] then
+        restore(tab)
+      else
+        take(tab)
+      end
+    end,
+  })
+  vim.api.nvim_create_autocmd("TabClosed", {
+    group = augrp_split,
+    callback = function()
+      for tab in pairs(snaps) do
+        if not vim.api.nvim_tabpage_is_valid(tab) then snaps[tab] = nil end
+      end
+    end,
+  })
+  take(vim.api.nvim_get_current_tabpage())
+end
+
+-- ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 -- ┃                   Set 80 column limit                   ┃
 -- ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
 -- Set 80 column limit
