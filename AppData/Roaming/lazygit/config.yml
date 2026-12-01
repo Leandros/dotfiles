@@ -19,3 +19,16 @@ customCommands:
     command: git commit -m "{{index .PromptResponses 0}}" --no-verify
     context: "global"
     output: terminal
+  - key: "<c-a>"
+    context: "commits"
+    description: "Set date of HEAD commit"
+    prompts:
+      - type: "input"
+        title: "Date (e.g. 2026-11-30 14:00 or 'yesterday 9am')"
+        initialValue: ""
+    # GIT_COMMITTER_DATE takes no relative dates ("yesterday 9am"), --date
+    # does: amend the author date, then copy it to the committer date.
+    command: >-
+      git commit --amend --no-edit --no-verify --date={{index .PromptResponses 0 | quote}} &&
+      GIT_COMMITTER_DATE="$(git log -1 --format=%ad --date=raw)"
+      git commit --amend --no-edit --no-verify
