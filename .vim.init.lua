@@ -3470,10 +3470,11 @@ local spec = {
         vim.keymap.set("n", "<leader>sa", "<cmd>Gitsigns reset_hunk<CR>", opts("Reset Hunk"))
         vim.keymap.set("n", "<leader>sA", "<cmd>Gitsigns reset_buffer<CR>", opts("Reset Buffer"))
         -- Hunk/diff navigation fallback for diff mode and normal mode.
+        -- Staged hunks too: gitsigns' default target is "unstaged".
         local function nav_hunk(direction, diff_fallback)
           return function()
             if vim.wo.diff then return vim.cmd.normal({ diff_fallback, bang = true }) end
-            require("gitsigns").nav_hunk(direction)
+            require("gitsigns").nav_hunk(direction, { target = "all" })
           end
         end
         vim.keymap.set("n", "<leader>sn", nav_hunk("next", "]c"), opts("Next Hunk"))

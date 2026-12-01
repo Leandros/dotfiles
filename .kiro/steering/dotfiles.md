@@ -672,7 +672,10 @@ New link or system file: install function, `check_link` or `cmp` check in
     handler stopped all refreshes of the buffer until `:e`.
   - `show(revision, opts, callback)`. A file at a revision is `"HEAD:%"`;
     `show("HEAD")` opens the commit.
-  - Hunk keys: buffer-local `<leader>s*` in `on_attach`. `<leader>sd` is
+  - Hunk keys: buffer-local `<leader>s*` in `on_attach`. `<leader>sn` /
+    `<leader>sr` jump through staged and unstaged hunks (`nav_hunk(dir,
+    { target = "all" })`; the default `unstaged` skipped staged ones).
+    Test: `test/nvim-hunk-nav/test.sh`. `<leader>sd` is
     global: `diff(nil, nil, { diff = "none" })`, the changed-files panel with
     index and worktree status columns.
   - Staged signs: `▌`, `#859900` (green) on dark, `#6c71c4` (violet) on light.
