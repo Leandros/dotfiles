@@ -337,6 +337,16 @@ New link or system file: install function, `check_link` or `cmp` check in
   0666 on Fedora) through `add_user_to_group` (also xremap's `input`).
   No k3d/kubectl (the user's choice). verify checks the tools and groups;
   no `virsh` without devtools.
+- mosh (`install_mosh`, step `mosh`, basic; 2026-12-02): client and server
+  from distro packages (Debian/Ubuntu, Fedora, EL9 from EPEL, AL2 from
+  EPEL 7 through `amazon-linux-extras install epel`, macOS brew). AL2023
+  has no package and no EPEL: skipped with a warning (the user's choice
+  over a source build). `enable_epel` (EPEL and CRB) is shared with the EL9
+  desktop packages. mosh-server needs the client's UTF-8 locale installed
+  (`ensure_locale`, `glibc-langpack-en`). `enable_sshd_home` allows
+  firewalld's `mosh` service (UDP 60000-61000) in the `home` zone next to
+  ssh (desktops only, as ssh); EC2 security groups are the user's. verify.sh starts `mosh-server new` and checks its
+  `MOSH CONNECT` line.
 - Fedora: blueman needs `gobject-introspection` (xlib typelib); arandr needs
   `gtk3`. `/usr/local/sbin` is a link to `/usr/local/bin`.
 - picom: only for tear-free drawing (`backend = "glx"`, `vsync`; Xorg 21.1
@@ -1344,6 +1354,13 @@ New link or system file: install function, `check_link` or `cmp` check in
 - Over ssh: the zsh `ssh` function sends `LC_COLOR_SCHEME` (`theme show`, else
   the received value) with `-o SendEnv`. sshd needs `AcceptEnv` (Fedora/EL
   accept only listed `LC_*` names): bootstrap step `sshd` installs the drop-in.
+  mosh runs the ssh binary (not the function) and forwards only standard
+  locale variables, so the zsh `mosh` function passes
+  `--server="LC_COLOR_SCHEME=<scheme> mosh-server"` (mosh puts the string
+  unquoted into the remote command; the login shell mosh-server starts
+  inherits it; no AcceptEnv needed, so AL2 too). `_color_scheme` picks the
+  value for both and passes only `dark` or `light` (it ends up in a remote
+  shell command).
   Without a desktop preference, tmux and nvim use `LC_COLOR_SCHEME`; tmux adds
   it to `update-environment` and a `client-attached` hook runs
   `follow-system-theme apply <session>`. Test: `test/ssh-theme/test.sh`.

@@ -1480,8 +1480,7 @@ install_xorg_packages() {
                 feh vlc okular firefox
             ;;
         rhel)
-            $SUDO dnf install -y -q epel-release
-            $SUDO dnf config-manager --set-enabled crb
+            enable_epel
             # xss-lock, blueman, arandr, autorandr, picom, lxpolkit,
             # syncthing and easyeffects are not packaged for EL9; .xprofile
             # tolerates their absence. Without them there is no lock before
@@ -2032,8 +2031,42 @@ install_sshd_conf() {
     log "installed $dst"
 }
 
-# ssh logins on trusted networks: sshd enabled, the ssh service allowed in
-# firewalld's home zone. Only where firewalld manages zones (Fedora, EL).
+# EPEL and CRB (EL9): mosh (basic) and the desktop packages.
+enable_epel() {
+    $SUDO dnf install -y -q epel-release
+    $SUDO dnf config-manager --set-enabled crb
+}
+
+# mosh client and server. Distro packages: EPEL on EL9, EPEL 7 through
+# amazon-linux-extras on AL2. AL2023 has neither a package nor EPEL.
+install_mosh() {
+    case "$DISTRO" in
+        debian|ubuntu)
+            $SUDO env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends mosh
+            ;;
+        fedora)
+            $SUDO dnf install -y -q mosh
+            ;;
+        rhel)
+            enable_epel
+            $SUDO dnf install -y -q mosh
+            ;;
+        amzn2)
+            have amazon-linux-extras || $SUDO yum install -y -q amazon-linux-extras
+            $SUDO amazon-linux-extras install -y -q epel >/dev/null
+            $SUDO yum install -y -q mosh
+            ;;
+        amzn2023)
+            warn "mosh: no package for Amazon Linux 2023, skipping"
+            ;;
+        macos)
+            brew install -q mosh
+            ;;
+    esac
+}
+
+# ssh and mosh logins on trusted networks: sshd enabled, the ssh and mosh
+# services allowed in firewalld's home zone. Only where firewalld manages zones (Fedora, EL).
 enable_sshd_home() {
     have firewall-cmd || return 0
     if [[ ! -x /usr/sbin/sshd ]]; then
@@ -2043,16 +2076,20 @@ enable_sshd_home() {
     if [[ -d /run/systemd/system ]]; then
         $SUDO systemctl start sshd.service
     fi
-    if $SUDO firewall-cmd --state >/dev/null 2>&1; then
-        if ! $SUDO firewall-cmd --permanent --zone=home --query-service=ssh >/dev/null; then
-            $SUDO firewall-cmd -q --permanent --zone=home --add-service=ssh
-            $SUDO firewall-cmd -q --zone=home --add-service=ssh
-            log "firewalld: ssh allowed in zone home"
+    # mosh: firewalld's service, UDP 60000-61000.
+    local service
+    for service in ssh mosh; do
+        if $SUDO firewall-cmd --state >/dev/null 2>&1; then
+            if ! $SUDO firewall-cmd --permanent --zone=home --query-service="$service" >/dev/null; then
+                $SUDO firewall-cmd -q --permanent --zone=home --add-service="$service"
+                $SUDO firewall-cmd -q --zone=home --add-service="$service"
+                log "firewalld: $service allowed in zone home"
+            fi
+        elif ! $SUDO firewall-offline-cmd --zone=home --query-service="$service" >/dev/null 2>&1; then
+            $SUDO firewall-offline-cmd --zone=home --add-service="$service" >/dev/null
+            log "firewalld: $service allowed in zone home"
         fi
-    elif ! $SUDO firewall-offline-cmd --zone=home --query-service=ssh >/dev/null 2>&1; then
-        $SUDO firewall-offline-cmd --zone=home --add-service=ssh >/dev/null
-        log "firewalld: ssh allowed in zone home"
-    fi
+    done
 }
 
 install_logind_conf() {
@@ -2967,6 +3004,7 @@ report() {
     print_version dua dua --version
     print_version rg rg --version
     print_version bat bat --version
+    print_version mosh bash -c 'mosh --version | sed -n 1p'
     print_version mise mise --version
     print_version rustc "$CARGO_HOME_DIR/bin/rustc" --version
     print_version tree-sitter tree-sitter --version
@@ -3064,6 +3102,7 @@ run_all() {
     category_step devtools lspmux setup_lspmux
     category_step devtools virt install_virt
     step sshd install_sshd_conf
+    step mosh install_mosh
     step node install_node
     step python install_python
     step nnn install_nnn

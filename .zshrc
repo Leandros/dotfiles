@@ -395,13 +395,29 @@ chpwd() {
 # it: ~/bin/theme on the desktop, else one received over ssh (servers pass it
 # on). The server needs `AcceptEnv LC_COLOR_SCHEME` (bootstrap.sh). Fixed at
 # connect time; tmux applies a newer one on the next attach.
-ssh() {
+_color_scheme() {
   local scheme=${LC_COLOR_SCHEME:-}
   [[ -x ~/bin/theme ]] && scheme=$(~/bin/theme show 2>/dev/null)
+  # Only these two: mosh puts the value into a remote shell command.
+  [[ $scheme == (dark|light) ]] && print -r -- $scheme
+}
+ssh() {
+  local scheme=$(_color_scheme)
   if [[ -n $scheme ]]; then
     LC_COLOR_SCHEME=$scheme command ssh -o SendEnv=LC_COLOR_SCHEME "$@"
   else
     command ssh "$@"
+  fi
+}
+# mosh runs the ssh binary, not the function above, and forwards only the
+# standard locale variables: the remote shell sets the variable for
+# mosh-server, whose login shell inherits it. Needs no AcceptEnv (AL2).
+mosh() {
+  local scheme=$(_color_scheme)
+  if [[ -n $scheme ]]; then
+    command mosh --server="LC_COLOR_SCHEME=$scheme mosh-server" "$@"
+  else
+    command mosh "$@"
   fi
 }
 # <<< ssh theme

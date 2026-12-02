@@ -167,6 +167,25 @@ if [[ -d /etc/ssh/sshd_config.d ]] && sudo -n grep -qE '^Include .*sshd_config\.
     rm -rf "$key_dir"
 fi
 
+# mosh (basic): every distro but AL2023, which has no package.
+if grep -q '^ID="amzn"' /etc/os-release && (( ! is_al2 )); then
+    if command -v mosh >/dev/null; then fail "mosh installed on AL2023"; else ok "no mosh on AL2023"; fi
+else
+    for bin in mosh mosh-server mosh-client; do
+        if command -v "$bin" >/dev/null; then ok "mosh bin $bin"; else fail "mosh bin missing: $bin"; fi
+    done
+    # The server starts in the client's locale (mosh passes it) and refuses
+    # one that is not UTF-8 or not installed. It detaches and waits for a
+    # client: stop it by the port it printed.
+    mosh_out="$(LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 mosh-server new -p 60999 -- /bin/true 2>&1 || true)"
+    if grep -q '^MOSH CONNECT 60999 ' <<< "$mosh_out"; then
+        ok "mosh-server starts"
+    else
+        fail "mosh-server: $mosh_out"
+    fi
+    pkill -x mosh-server 2>/dev/null || true
+fi
+
 # KVM/libvirt (devtools): distros where bootstrap installs it.
 virt_expected=0
 grep -qE '^ID="?(debian|ubuntu|fedora|rocky|rhel|almalinux)"?$' /etc/os-release && virt_expected=1
@@ -611,6 +630,12 @@ check_desktop_shared() {
             ok "firewalld: ssh in zone home"
         else
             fail "firewalld: ssh not in zone home"
+        fi
+        if sudo -n firewall-cmd --permanent --zone=home --query-service=mosh >/dev/null 2>&1 ||
+            sudo -n firewall-offline-cmd --zone=home --query-service=mosh >/dev/null 2>&1; then
+            ok "firewalld: mosh in zone home"
+        else
+            fail "firewalld: mosh not in zone home"
         fi
     fi
     # Not packaged for EL9.

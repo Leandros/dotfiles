@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 #
-# Runs the ssh wrapper from .zshrc in zsh with stubs for ssh and
-# ~/bin/theme: it sends the light/dark setting as LC_COLOR_SCHEME, so tmux
-# and nvim on the server can follow it, and passes a received one on.
+# Runs the ssh and mosh wrappers from .zshrc in zsh with stubs for ssh,
+# mosh and ~/bin/theme: they send the light/dark setting as
+# LC_COLOR_SCHEME, so tmux and nvim on the server can follow it, and pass a
+# received one on. mosh runs the ssh binary, so its wrapper sets the
+# variable in the remote mosh-server command.
 #
 # Usage: test/ssh-theme/test.sh
 #
@@ -35,12 +37,13 @@ mkdir -p "$STUBS" "$TMP/home/bin"
 # ssh prints the variable it received and its arguments.
 # shellcheck disable=SC2016 # Expanded by the stub.
 printf '#!/bin/sh\necho "${LC_COLOR_SCHEME:-unset}|$*"\n' > "$STUBS/ssh"
-chmod +x "$STUBS/ssh"
+cp "$STUBS/ssh" "$STUBS/mosh"
+chmod +x "$STUBS/ssh" "$STUBS/mosh"
 
-# Runs `ssh host` through the wrapper; THEME is what ~/bin/theme shows
+# Runs `CMD host` through the wrapper; THEME is what ~/bin/theme shows
 # ("none": no theme script, as on a server).
-run() {
-    local theme="$1" inherited="${2:-}"
+run_cmd() {
+    local cmd="$1" theme="$2" inherited="${3:-}"
     rm -f "$TMP/home/bin/theme"
     if [[ "$theme" != none ]]; then
         # shellcheck disable=SC2016 # $1 belongs to the stub.
@@ -48,11 +51,15 @@ run() {
         chmod +x "$TMP/home/bin/theme"
     fi
     HOME="$TMP/home" PATH="$STUBS:$PATH" LC_COLOR_SCHEME="$inherited" \
-        zsh -f -c "source '$FUNC'; [[ -z \$LC_COLOR_SCHEME ]] && unset LC_COLOR_SCHEME; ssh host"
+        zsh -f -c "source '$FUNC'; [[ -z \$LC_COLOR_SCHEME ]] && unset LC_COLOR_SCHEME; $cmd host"
 }
+
+run() { run_cmd ssh "$@"; }
+run_mosh() { run_cmd mosh "$@"; }
 
 main() {
     command -v zsh >/dev/null || { echo "SKIP: zsh not installed"; exit 0; }
+    grep -q '^mosh()' "$FUNC" || fail "no mosh wrapper between the ssh theme markers in .zshrc"
     [[ -s "$FUNC" ]] || { fail "no ssh wrapper between '# >>> ssh theme' and '# <<< ssh theme' in .zshrc"; exit 1; }
 
     expect "desktop light: sends light" "light|-o SendEnv=LC_COLOR_SCHEME host" "$(run light)"
@@ -60,6 +67,14 @@ main() {
     expect "server: passes a received setting on" "light|-o SendEnv=LC_COLOR_SCHEME host" "$(run none light)"
     expect "no setting at all: plain ssh" "unset|host" "$(run none)"
     expect "the desktop wins over a received setting" "dark|-o SendEnv=LC_COLOR_SCHEME host" "$(run dark light)"
+
+    expect "mosh desktop light: server command sets it" "unset|--server=LC_COLOR_SCHEME=light mosh-server host" "$(run_mosh light)"
+    expect "mosh desktop dark: server command sets it" "unset|--server=LC_COLOR_SCHEME=dark mosh-server host" "$(run_mosh dark)"
+    expect "mosh server: passes a received setting on" "light|--server=LC_COLOR_SCHEME=light mosh-server host" "$(run_mosh none light)"
+    expect "mosh no setting at all: plain mosh" "unset|host" "$(run_mosh none)"
+    # The value goes into a remote shell command: only dark and light.
+    expect "mosh: a received value other than dark or light is dropped" "x;id|host" "$(run_mosh none 'x;id')"
+    expect "ssh: a received value other than dark or light is not sent" "x;id|host" "$(run none 'x;id')"
 
     exit "$FAILED"
 }
