@@ -191,6 +191,7 @@ export FZF_CTRL_T_COMMAND="$FZF_DEFAULT_COMMAND"
 
 # Preview file content using bat (https://github.com/sharkdp/bat)
 export FZF_CTRL_T_OPTS="
+  --no-height
   --preview 'bat -n --color=always {}'
   --bind 'ctrl-t:change-preview-window(down|hidden|)'"
 
@@ -204,7 +205,10 @@ fi
 
 export FZF_DEFAULT_OPTS="--bind=ctrl-n:down,ctrl-r:up,ctrl-b:backward-char,ctrl-s:forward-char"
 
+# Inline mode scrolls the output above the prompt away. A tmux popup draws
+# over it; outside tmux, --no-height uses the alternate screen.
 export FZF_CTRL_R_OPTS="
+  --tmux bottom,50%,60% --no-height
   --preview 'echo {}' --preview-window up:3:hidden:wrap
   --bind 'ctrl-p:toggle-preview'
   --bind 'ctrl-y:execute-silent(echo -n {2..} | pbcopy)+abort'
