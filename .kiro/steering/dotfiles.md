@@ -770,6 +770,30 @@ New link or system file: install function, `check_link` or `cmp` check in
   block with parentheses indents 4: rust.vim's indent finds comments by
   regex syntax items, and with only tree-sitter highlighting it counted the
   comment's `(` as code and indented 8).
+- Visual `<leader>ca` (2026-12-03): `vim.lsp.buf.code_action()` without a
+  range, so nvim takes the live selection (`getpos('v')`, `'.'`). The old
+  mapping read the `'<`/`'>` marks, which Visual mode sets only when it
+  ends (a `<cmd>` mapping does not), so it sent the previous selection.
+  Selecting the `use` lines offers rust-analyzer's "Remove all unused
+  imports". Test: `test/nvim-visual-code-action/test.sh` (throwaway crate,
+  rust-analyzer).
+- `<leader>ca` (Normal, `code_action_live`, 2026-12-03): rust-analyzer
+  keeps cargo check (clippy) fixes at the positions of the last check,
+  does not move them on edits, and ignores `context.diagnostics`
+  (`handle_code_action` reads only `context.only`). So when the buffer has
+  unsaved edits and a push-namespace diagnostic moved (`has_moved`), it
+  saves and waits for the check without blocking: `LspProgress` with token
+  `rust-analyzer/flycheck/<id>`, a `begin` after the save, then its `end`
+  (an `end` of a check cancelled by the save comes without our `begin`);
+  no `begin` within 5 s (no checkOnSave): the list anyway. Meanwhile
+  lualine_x shows `code_action_status()`. A second press while it waits
+  opens the list at once; another window or new edits by the end: a
+  message instead of the list. The live `context.diagnostics` stay for
+  other servers. Never `vim.wait` here (the user: no freeze; the old code
+  froze up to 10 s). The old buffer-local `ca` (rustaceanvim's grouped
+  menu, `RustLsp codeaction`: wrong case, never worked) took `caw`/`ca(`:
+  removed. Test: `test/nvim-code-action-check/test.sh` (rustc's
+  `while_true` fix "use `loop`: `loop`" after two lines added above it).
 
 ## i3 and X
 

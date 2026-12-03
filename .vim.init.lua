@@ -1366,22 +1366,6 @@ local function to_lsp_diagnostics(diagnostics, offset_encoding)
   end, diagnostics)
 end
 
--- vim.lsp.buf.code_action() with the diagnostic context taken from live
--- positions. Without it, no fix is offered once the diagnostic has moved.
----@param opts? vim.lsp.buf.code_action.Opts
-function _G.code_action_live(opts)
-  opts = opts or {}
-  local bufnr = vim.api.nvim_get_current_buf()
-  local client = vim.lsp.get_clients({ bufnr = bufnr, method = "textDocument/codeAction" })[1]
-  if not client then return vim.lsp.buf.code_action(opts) end
-  local row, col = unpack(vim.api.nvim_win_get_cursor(0))
-  local diagnostics = live_diagnostics_at(bufnr, row - 1, col)
-  opts.context = vim.tbl_extend("force", opts.context or {}, {
-    diagnostics = to_lsp_diagnostics(diagnostics, client.offset_encoding),
-  })
-  return vim.lsp.buf.code_action(opts)
-end
-
 -- vim.lsp.codelens.run() with the list also for a single lens: run() starts
 -- it at once (e.g. a test), without a chance to cancel.
 function _G.codelens_select()
@@ -1433,54 +1417,129 @@ local function has_moved(d)
   return live.lnum ~= d.lnum or live.col ~= d.col
 end
 
--- Flycheck (cargo check) fixes are stored in rust-analyzer at the position
--- of the last check and are not shifted on edits; only a save re-runs the
--- check. Native diagnostics do not need this.
-local FLYCHECK_REPUBLISH_TIMEOUT_MS = 10000
+-- rust-analyzer keeps cargo check fixes at the positions of the last check
+-- and does not move them on edits (it ignores the request's
+-- context.diagnostics); only a save re-runs the check.
+local FLYCHECK_TOKEN_PREFIX = "rust-analyzer/flycheck/"
+-- Without checkOnSave no check starts: open the list anyway.
+local FLYCHECK_START_TIMEOUT_MS = 5000
 
----@param bufnr integer
----@param diagnostics vim.Diagnostic[]
----@return boolean saved
-local function save_if_flycheck_moved(bufnr, diagnostics)
-  if not vim.bo[bufnr].modified then return false end
-  local push_ns = vim.lsp.diagnostic.get_namespace(vim.lsp.get_clients({ bufnr = bufnr, name = "rust-analyzer" })[1].id)
-  local needs_check = false
-  for _, d in ipairs(diagnostics) do
-    if d.namespace == push_ns and has_moved(d) then needs_check = true end
-  end
-  if not needs_check then return false end
+---@class CheckWait
+---@field timer uv.uv_timer_t
+---@field group integer
+local check_wait = nil
+local check_wait_status = ""
 
-  local before = vim.diagnostic.get(bufnr, { namespace = push_ns })
-  vim.api.nvim_buf_call(bufnr, function() vim.cmd("silent write") end)
-  vim.wait(FLYCHECK_REPUBLISH_TIMEOUT_MS, function()
-    local now = vim.diagnostic.get(bufnr, { namespace = push_ns })
-    return #now ~= #before or (now[1] and before[1] and now[1].lnum ~= before[1].lnum)
-  end)
-  return true
+-- Statusline text while <leader>ca waits for cargo check.
+function _G.code_action_status() return check_wait_status end
+
+---@param text string
+local function set_check_status(text)
+  check_wait_status = text
+  local ok, lualine = pcall(require, "lualine")
+  if ok then lualine.refresh() end
 end
 
--- rustaceanvim's grouped code action UI reads vim.diagnostic.get() for the
--- cursor line directly and offers no hook. Serve it live diagnostics for the
--- duration of its synchronous request setup.
-function _G.rust_code_action_live()
-  local bufnr = vim.api.nvim_get_current_buf()
+local function stop_check_wait()
+  if not check_wait then return end
+  if not check_wait.timer:is_closing() then check_wait.timer:close() end
+  pcall(vim.api.nvim_del_augroup_by_id, check_wait.group)
+  check_wait = nil
+  set_check_status("")
+end
+
+---@param bufnr integer
+---@return boolean true when a cargo check fix can sit at an old position
+local function flycheck_stale(bufnr)
+  if not vim.bo[bufnr].modified then return false end
   local client = vim.lsp.get_clients({ bufnr = bufnr, name = "rust-analyzer" })[1]
-  if not client then return vim.cmd.RustLsp("codeaction") end
-  local row, col = unpack(vim.api.nvim_win_get_cursor(0))
+  if not client then return false end
+  local push_ns = vim.lsp.diagnostic.get_namespace(client.id, false)
+  for _, d in ipairs(vim.diagnostic.get(bufnr, { namespace = push_ns })) do
+    if has_moved(d) then return true end
+  end
+  return false
+end
 
-  save_if_flycheck_moved(bufnr, vim.diagnostic.get(bufnr))
+-- Saves and calls on_done when the cargo check that the save starts has
+-- ended. Does not block: the check reports through LspProgress events.
+---@param bufnr integer
+---@param on_done fun()
+local function save_then_await_check(bufnr, on_done)
+  local started = false
+  local wait = {
+    timer = assert(vim.uv.new_timer()),
+    group = vim.api.nvim_create_augroup("code_action_check_wait", {}),
+  }
+  check_wait = wait
 
-  local live = live_diagnostics_at(bufnr, row - 1, col)
-  for _, d in ipairs(live) do
-    d.user_data = d.user_data or {}
-    d.user_data.lsp = to_lsp_diagnostics({ d }, client.offset_encoding)[1]
+  local function done()
+    if check_wait ~= wait then return end
+    stop_check_wait()
+    on_done()
   end
 
-  local get = vim.diagnostic.get
-  vim.diagnostic.get = function() return live end
-  local ok, err = pcall(vim.cmd.RustLsp, "codeaction")
-  vim.diagnostic.get = get
-  if not ok then error(err) end
+  -- An `end` of a check that ran before the save comes without our `begin`.
+  vim.api.nvim_create_autocmd("LspProgress", {
+    group = wait.group,
+    callback = function(ev)
+      if not vim.startswith(tostring(ev.data.params.token), FLYCHECK_TOKEN_PREFIX) then return end
+      local kind = ev.data.params.value.kind
+      if kind == "begin" then started = true end
+      if kind == "end" and started then vim.schedule(done) end
+    end,
+  })
+  wait.timer:start(
+    FLYCHECK_START_TIMEOUT_MS,
+    0,
+    vim.schedule_wrap(function()
+      if not started then done() end
+    end)
+  )
+
+  set_check_status("Code actions: waiting for cargo check")
+  vim.api.nvim_buf_call(bufnr, function() vim.cmd("silent write") end)
+end
+
+---@param opts vim.lsp.buf.code_action.Opts
+local function code_action_at_live(opts)
+  local bufnr = vim.api.nvim_get_current_buf()
+  local client = vim.lsp.get_clients({ bufnr = bufnr, method = "textDocument/codeAction" })[1]
+  if not client then return vim.lsp.buf.code_action(opts) end
+
+  -- For servers that read context.diagnostics (rust-analyzer does not):
+  -- the live positions, else no fix is offered once a diagnostic moved.
+  local row, col = unpack(vim.api.nvim_win_get_cursor(0))
+  local diagnostics = live_diagnostics_at(bufnr, row - 1, col)
+  opts.context = vim.tbl_extend("force", opts.context or {}, {
+    diagnostics = to_lsp_diagnostics(diagnostics, client.offset_encoding),
+  })
+  vim.lsp.buf.code_action(opts)
+end
+
+-- <leader>ca. With stale cargo check fixes (rust-analyzer, unsaved edits
+-- moved a check diagnostic): save, wait for the check, then the list. A
+-- second press while it waits opens the list at once.
+---@param opts? vim.lsp.buf.code_action.Opts
+function _G.code_action_live(opts)
+  opts = opts or {}
+  if check_wait then
+    stop_check_wait()
+    return code_action_at_live(opts)
+  end
+
+  local bufnr = vim.api.nvim_get_current_buf()
+  if not flycheck_stale(bufnr) then return code_action_at_live(opts) end
+
+  local win = vim.api.nvim_get_current_win()
+  save_then_await_check(bufnr, function()
+    -- Another window, or new edits since the save: the list would not be
+    -- for what the user asked.
+    if vim.api.nvim_get_current_win() ~= win or vim.bo[bufnr].modified then
+      return vim.notify("cargo check finished: press <leader>ca again")
+    end
+    code_action_at_live(opts)
+  end)
 end
 
 -- Shared with the nvim-tree picker below, which builds its own window-picker
@@ -2520,12 +2579,6 @@ local spec = {
             "<cmd>lua vim.cmd.RustLsp({ 'hover', 'actions' })<CR>",
             { silent = true, buffer = bufnr, desc = "LSP: Hover" }
           )
-          vim.keymap.set(
-            "n",
-            "ca",
-            "<cmd>lua rust_code_action_live()<CR>",
-            { silent = true, buffer = bufnr, desc = "LSP: Code Action" }
-          )
           -- Refresh rust-analyzer after Cargo.toml or proc-macro changes.
           -- Buffer-local like :RustLsp, which it calls.
           vim.api.nvim_buf_create_user_command(bufnr, "RebuildRustWorkspace", function()
@@ -3352,7 +3405,7 @@ local spec = {
             -- LSP progress from nvim's LspProgress event: server names, spinner
             -- while busy. Diagnostics are in lualine_b. lsp-status.nvim (2022,
             -- unmaintained) failed on a progress `report` without its `begin`.
-            lualine_x = { lsp_percentage, "lsp_status" },
+            lualine_x = { function() return code_action_status() end, lsp_percentage, "lsp_status" },
             lualine_y = {},
           },
         })

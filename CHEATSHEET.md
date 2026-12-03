@@ -410,7 +410,7 @@ letter opens a new split at that border.
 | `K` | Documentation (Rust: with actions) |
 | `Ctrl+k` | Signature (normal and insert mode) |
 | `Ctrl+]` | Go to definition |
-| `Space ca` | Code actions (visual: for the selection; select the `use` lines for "Remove all unused imports") |
+| `Space ca` | Code actions (visual: for the selection; select the `use` lines for "Remove all unused imports"). Rust, unsaved edits: saves, waits for cargo check (statusline), then the list; press again to skip the wait |
 | `Space cr` | Run the code lens on the line (Run test, implementations); a list if there are several |
 | `Space re` | Rename |
 | `Space gr` / `Space gi` / `Space gt` | List references / implementations / type definitions |
