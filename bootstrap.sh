@@ -2055,9 +2055,13 @@ enable_epel() {
     $SUDO dnf config-manager --set-enabled crb
 }
 
+# amazon-linux-extras exit code of `install` for a topic not in the catalog.
+readonly ALX_TOPIC_NOT_FOUND=4
+
 # mosh client and server. Distro packages: EPEL on EL9, EPEL 7 through
 # amazon-linux-extras on AL2. AL2023 has neither a package nor EPEL.
 install_mosh() {
+    local rc=0
     case "$DISTRO" in
         debian|ubuntu)
             $SUDO env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends mosh
@@ -2071,7 +2075,13 @@ install_mosh() {
             ;;
         amzn2)
             have amazon-linux-extras || $SUDO yum install -y -q amazon-linux-extras
-            $SUDO amazon-linux-extras install -y -q epel >/dev/null
+            # The internal AL2 build's catalog has no epel topic.
+            $SUDO amazon-linux-extras install -y -q epel >/dev/null || rc=$?
+            if (( rc == ALX_TOPIC_NOT_FOUND )); then
+                warn "mosh: no epel topic in amazon-linux-extras, skipping"
+                return 0
+            fi
+            (( rc == 0 )) || die "amazon-linux-extras install epel failed (exit $rc)"
             $SUDO yum install -y -q mosh
             ;;
         amzn2023)

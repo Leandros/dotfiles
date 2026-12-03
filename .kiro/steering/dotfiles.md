@@ -348,7 +348,13 @@ New link or system file: install function, `check_link` or `cmp` check in
   from distro packages (Debian/Ubuntu, Fedora, EL9 from EPEL, AL2 from
   EPEL 7 through `amazon-linux-extras install epel`, macOS brew). AL2023
   has no package and no EPEL: skipped with a warning (the user's choice
-  over a source build). `enable_epel` (EPEL and CRB) is shared with the EL9
+  over a source build). The internal AL2 build (`system-release`
+  `amzn2int`, Kingfisher repos, e.g. the dev desktop) has only the docker
+  topic in its extras catalog: `install epel` exits 4 ("Topic epel is not
+  found.", `ALX_TOPIC_NOT_FOUND`), so mosh is skipped with a warning there
+  too; other exit codes stop bootstrap (2026-12-03). Test:
+  `test/mosh/test.sh` (stubs). verify.sh on such a host reports mosh
+  missing; the AL2 container (public catalog) gets EPEL. `enable_epel` (EPEL and CRB) is shared with the EL9
   desktop packages. mosh-server needs the client's UTF-8 locale installed
   (`ensure_locale`, `glibc-langpack-en`). `enable_sshd_home` allows
   firewalld's `mosh` service (UDP 60000-61000) in the `home` zone next to
