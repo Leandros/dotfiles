@@ -1382,6 +1382,50 @@ function _G.code_action_live(opts)
   return vim.lsp.buf.code_action(opts)
 end
 
+-- vim.lsp.codelens.run() with the list also for a single lens: run() starts
+-- it at once (e.g. a test), without a chance to cancel.
+function _G.codelens_select()
+  local bufnr = vim.api.nvim_get_current_buf()
+  local lnum = vim.api.nvim_win_get_cursor(0)[1] - 1
+  local params = { textDocument = vim.lsp.util.make_text_document_params(bufnr) }
+  vim.lsp.buf_request_all(bufnr, "textDocument/codeLens", params, function(results)
+    local candidates = {}
+    local pending = 1
+    local function on_resolved()
+      pending = pending - 1
+      if pending > 0 then return end
+      if #candidates == 0 then return vim.notify("No code lens on the current line") end
+      vim.ui.select(candidates, {
+        prompt = "Code lenses: ",
+        kind = "codelens",
+        format_item = function(c) return string.format("%s [%s]", c.lens.command.title, c.client.name) end,
+      }, function(c)
+        if not c then return end
+        c.client:exec_cmd(c.lens.command, { bufnr = bufnr })
+      end)
+    end
+
+    for client_id, result in pairs(results) do
+      local client = vim.lsp.get_client_by_id(client_id)
+      for _, lens in ipairs(client and result.result or {}) do
+        if lens.range.start.line ~= lnum then goto continue end
+        if lens.command then
+          table.insert(candidates, { client = client, lens = lens })
+          goto continue
+        end
+        -- Lenses without a command need codeLens/resolve first.
+        pending = pending + 1
+        client:request("codeLens/resolve", lens, function(_, resolved)
+          if resolved then table.insert(candidates, { client = client, lens = resolved }) end
+          on_resolved()
+        end, bufnr)
+        ::continue::
+      end
+    end
+    on_resolved()
+  end)
+end
+
 ---@param d vim.Diagnostic
 ---@return boolean true when the position reported by the server differs from the live one
 local function has_moved(d)
@@ -4371,6 +4415,7 @@ local spec = {
         { "n", "<leader>gd", "<cmd>lua require('telescope.builtin').diagnostics()<cr>", "LSP: Show Diagnostics" },
         { "n", "<leader>gn", "<cmd>lua require('telescope.builtin').diagnostics({ bufnr = 0 })<cr>", "LSP: Show Current File Diagnostics" },
         { "n", "<leader>ca", "<cmd>lua code_action_live()<cr>", "LSP: Code Actions" },
+        { "n", "<leader>cr", "<cmd>lua codelens_select()<cr>", "LSP: Run Code Lens" },
         {
           "v",
           "<leader>ca",
