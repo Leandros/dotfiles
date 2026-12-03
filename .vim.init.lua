@@ -2199,6 +2199,7 @@ local spec = {
         "bashls",
         "lua_ls",
         "vimls",
+        "tombi",
       },
     },
   }, -- end mason_lspconfig
