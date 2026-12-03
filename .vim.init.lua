@@ -2579,6 +2579,12 @@ local spec = {
             "<cmd>lua vim.cmd.RustLsp({ 'hover', 'actions' })<CR>",
             { silent = true, buffer = bufnr, desc = "LSP: Hover" }
           )
+          vim.keymap.set(
+            "n",
+            "<leader>do",
+            function() vim.cmd.RustLsp("openDocs") end,
+            { silent = true, buffer = bufnr, desc = "LSP: Open docs in browser" }
+          )
           -- Refresh rust-analyzer after Cargo.toml or proc-macro changes.
           -- Buffer-local like :RustLsp, which it calls.
           vim.api.nvim_buf_create_user_command(bufnr, "RebuildRustWorkspace", function()
@@ -2592,26 +2598,6 @@ local spec = {
         on_init = ra_on_init,
         flags = { allow_incremental_sync = false },
         commands = {
-          RustOpenDocs = {
-            function()
-              vim.lsp.buf_request(
-                vim.api.nvim_get_current_buf(),
-                "experimental/externalDocs",
-                vim.lsp.util.make_position_params(0, "utf-8"),
-                function(err, url)
-                  if err then
-                    error(tostring(err))
-                  elseif url then
-                    ---@diagnostic disable-next-line: undefined-field
-                    vim.loop.spawn("open", { args = { "-a", "firefox", "--args", url } })
-                  else
-                    print("no documentation found")
-                  end
-                end
-              )
-            end,
-            description = "Open documentation for the symbol under the cursor in default browser",
-          },
           CargoReload = {
             function()
               local util = require("lspconfig.util")

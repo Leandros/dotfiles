@@ -794,6 +794,12 @@ New link or system file: install function, `check_link` or `cmp` check in
   menu, `RustLsp codeaction`: wrong case, never worked) took `caw`/`ca(`:
   removed. Test: `test/nvim-code-action-check/test.sh` (rustc's
   `while_true` fix "use `loop`: `loop`" after two lines added above it).
+- Docs in the browser: `:RustLsp openDocs` (rustaceanvim: local docs if
+  built, else the web page; `open` on macOS, sensible-browser or xdg-open
+  on Linux). The config's own `RustOpenDocs` was removed (2026-12-03): with
+  `vim.lsp.config` the `commands` table holds client command handlers, not
+  user commands, so it was never callable (`CargoReload` has its own user
+  command).
 
 ## i3 and X
 

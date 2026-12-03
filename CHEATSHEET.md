@@ -418,6 +418,7 @@ letter opens a new split at that border.
 | `Space v` | Treesitter symbols |
 | `Space sP` | Highlight groups under the cursor |
 | `Space dv` | Documentation in a split; follows the cursor |
+| `Space do` | Rust: documentation in the browser (local docs if built) |
 | `Space t` | Symbol tree (Navbuddy) |
 | `Space dd` / `dy` / `di` / `dg` / `dr` | Preview definition / type / implementation / declaration / references |
 | `Space dq` | Close all previews |
