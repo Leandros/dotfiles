@@ -31,7 +31,9 @@
   "date '+{\"day\":%-d,\"month\":%-m,\"year\":%Y}'")
 
 ;; Workspaces of this output. i3bar: focused, active (visible on another
-;; output), urgent, inactive. In the workspace mode each numbered workspace
+;; output), urgent, inactive. Long names are cut in i3-workspaces and
+;; status-blocks, not with :limit-width: that makes GTK ellipsize, and the
+;; centerbox then squeezed every block of the status half to 1024 px. In the workspace mode each numbered workspace
 ;; shows its key right after the number ("4e: mail"); 10 has the key of 0.
 ;; The key comes with the list: eww updates widgets in a `for` only when
 ;; the list changes, not on another variable (i3_mode).
@@ -44,8 +46,8 @@
         (box :space-evenly false
           (label :text {ws.num >= 0 ? "${ws.num}" : ws.name})
           (label :class "ws-key" :visible {ws.key != ""} :text {ws.key})
-          (label :visible {ws.num >= 0 && ws.name != "${ws.num}"}
-                 :text {substring(ws.name, strlength("${ws.num}"), strlength(ws.name))}))))))
+          ;; The name after the number, cut unless focused (i3-workspaces).
+          (label :visible {ws.suffix != ""} :text {ws.suffix}))))))
 
 ;; A section title in a line across the popup ("━━ Load Average ━━━━").
 (defwidget tip-heading [title ?first]
@@ -174,9 +176,9 @@
 ;; One i3status block by name, hidden while i3status has none (no
 ;; backlight, no VPN tool). Clicks as in i3status-kb; hover sets `hover`
 ;; for the polls that run only then. Blocks with details wrap the label in
-;; a widget tooltip.
-(defwidget block [name]
-  (eventbox :visible {(blocks?.[name]?.full_text ?: "") != ""}
+;; a widget tooltip. hide: true hides it too.
+(defwidget block [name ?hide]
+  (eventbox :visible {(blocks?.[name]?.full_text ?: "") != "" && hide != true}
             :onclick "scripts/block-click ${name} left"
             :onrightclick "scripts/block-click ${name} right"
             :onhover "${EWW_CMD} update hover=${name}"
@@ -207,8 +209,11 @@
     (block :name "backlight" (block-label :name "backlight"))
     (block :name "vpn" (tooltip (text-tip :text vpn_tip) (block-label :name "vpn")))
     (block :name "syncthing" (tooltip (syncthing-tip) (block-label :name "syncthing")))
-    (block :name "wireless" (tooltip (text-tip :text {net_info?.wireless ?: ""}) (block-label :name "wireless")))
-    (block :name "ethernet" (tooltip (text-tip :text {net_info?.ethernet ?: ""}) (block-label :name "ethernet")))
+    ;; A network block that is down only while the other one is up.
+    (block :name "wireless" :hide {(blocks?.wireless?.full_text ?: "") == "W: down" && (blocks?.ethernet?.full_text ?: "E: down") != "E: down"}
+      (tooltip (text-tip :text {net_info?.wireless ?: ""}) (block-label :name "wireless")))
+    (block :name "ethernet" :hide {(blocks?.ethernet?.full_text ?: "") == "E: down" && (blocks?.wireless?.full_text ?: "W: down") != "W: down"}
+      (tooltip (text-tip :text {net_info?.ethernet ?: ""}) (block-label :name "ethernet")))
     (block :name "battery" (tooltip (text-tip :text battery_tip) (block-label :name "battery")))
     (block :name "volume" (tooltip (text-tip :text volume_tip) (block-label :name "volume")))
     (block :name "cpu_usage" (tooltip (cpu-tip) (block-label :name "cpu_usage")))

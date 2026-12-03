@@ -19,8 +19,9 @@ order += "disk /"
 order += "time"
 
 wireless _first_ {
-        # "W: MyWifi (39%)"; format_quality drops the padding of "%3d%s".
-        format_up = "W: %essid (%quality)"
+        # "W: 39% (MyWifi)": the signal first, the eww bar cuts long names.
+        # format_quality drops the padding of "%3d%s".
+        format_up = "W: %quality (%essid)"
         format_quality = "%d%s"
         format_down = "W: down"
 }

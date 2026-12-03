@@ -100,6 +100,18 @@ EOF
     expect "status-blocks: one object per line, blocks by name" \
         '{"kb":{"name":"kb","full_text":"KB: de"}};{"kb":{"name":"kb","full_text":"KB: us"}}' \
         "$(run "$SCRIPTS/status-blocks" | paste -sd ';')"
+    # Network and VPN names cut with "…": the wireless block at 20
+    # characters, the VPN block at 24, others not; texts that fit stay.
+    cat > "$HOME_DIR/bin/i3status-kb" <<'EOF'
+#!/bin/sh
+echo '{"version":1,"click_events":true}'
+echo '['
+echo '[{"name":"wireless","full_text":"W: 55% (Luke, I Am Your Fast Wi-Fi)"},{"name":"vpn","full_text":"VPN: ragnarlab-office-wireguard, Tailscale"},{"name":"time","full_text":"22:30 - Wed 02.12.2026 and some more"}]'
+echo ',[{"name":"wireless","full_text":"W: 55% (Home)"},{"name":"vpn","full_text":"VPN: corp, Tailscale"}]'
+EOF
+    expect "status-blocks: long network and VPN names cut" \
+        '{"wireless":"W: 55% (Luke, I Am…","vpn":"VPN: ragnarlab-office-w…","time":"22:30 - Wed 02.12.2026 and some more"};{"wireless":"W: 55% (Home)","vpn":"VPN: corp, Tailscale"}' \
+        "$(run "$SCRIPTS/status-blocks" | jq -c 'map_values(.full_text)' | paste -sd ';')"
 }
 
 test_block_click() {
@@ -154,6 +166,14 @@ EOF
     expect "battery tooltip" \
         "State:    discharging|Power:    7.5 W|Time to empty: 3.2 hours|Health:   95%|Limit:    80%" \
         "$(BLOCK_TOOLTIPS_SYSFS="$TMP/sys" run "$SCRIPTS/block-tooltips" battery | paste -sd '|')"
+    # NetworkManager VPN and WireGuard connections by name (the bar cuts
+    # the block at 24 characters); `nmcli -t` escapes ":" and "\".
+    printf '#!/bin/sh\nprintf "%%s\\n" "Luke Wi-Fi:802-11-wireless" "ragnarlab\\\\:office:wireguard" "lo:loopback" "corp:vpn"\n' \
+        > "$STUBS/nmcli"
+    chmod +x "$STUBS/nmcli"
+    expect "vpn tooltip: NetworkManager connections and Tailscale" \
+        "VPN: ragnarlab:office|VPN: corp|Tailscale: 100.64.0.1" "$(run "$SCRIPTS/block-tooltips" vpn | paste -sd '|')"
+    printf '#!/bin/sh\nexit 0\n' > "$STUBS/nmcli"
     expect "vpn tooltip" "Tailscale: 100.64.0.1" "$(run "$SCRIPTS/block-tooltips" vpn)"
     expect "volume tooltip: the default output" "Output: HD Audio Speaker" "$(run "$SCRIPTS/block-tooltips" volume)"
     # One block asks only its own program.
@@ -169,7 +189,7 @@ EOF
     else
         fail "volume block has no tooltip polled while hovered"
     fi
-    rm -f "$STUBS/pactl" "$STUBS/upower" "$STUBS/tailscale"
+    rm -f "$STUBS/pactl" "$STUBS/upower" "$STUBS/tailscale" "$STUBS/nmcli"
 }
 
 test_net_info() {
@@ -433,7 +453,7 @@ touch "$TMP/x-gone"
 EOF
     chmod +x "$STUBS/i3-msg" "$STUBS/xset"
     rm -f "$TMP/x-gone"
-    local plain='{"keymap":false,"list":[{"num":1,"key":""}]}'
+    local plain='{"keymap":false,"list":[{"num":1,"key":"","suffix":""}]}'
     expect "i3-workspaces: list, again on a change, ends with X" "$plain;$plain" \
         "$(I3_WORKSPACES_RETRY_S=0 run timeout 5 "$SCRIPTS/i3-workspaces" | paste -sd ';')"
 
@@ -445,9 +465,22 @@ EOF
         > "$STUBS/swaymsg.get_workspaces"
     printf '{\n  "name": "1c 2t 0g"\n}\n' > "$STUBS/swaymsg.get_binding_state"
     echo '{ "change": "1c 2t 0g", "pango_markup": false }' > "$STUBS/swaymsg.events"
-    local keyed='{"keymap":true,"list":[{"num":1,"key":"c"},{"num":10,"key":"g"},{"num":-1,"key":""}]}'
+    local keyed='{"keymap":true,"list":[{"num":1,"key":"c","suffix":""},{"num":10,"key":"g","suffix":""},{"num":-1,"key":"","suffix":""}]}'
     expect "sway: list with the mode's keys on one line, again on a change, ends with sway" "$keyed;$keyed" \
         "$(I3_WORKSPACES_RETRY_S=0 run_sway timeout 5 "$SCRIPTS/i3-workspaces" | paste -sd ';')"
+
+    # suffix: the name after the number, unfocused ones cut at 10
+    # characters with "…"; none for a bare number or a name without one.
+    sway_stub
+    printf '%s\n' '[{"num":3,"name":"3: web","focused":false},' \
+        '{"num":6,"name":"6: infrastructure-terraform","focused":false},' \
+        '{"num":7,"name":"7: customer-support-tickets","focused":true},' \
+        '{"num":8,"name":"8"},{"num":-1,"name":"scratch"},{"num":9,"name":"9foo-bar-baz-qux"}]' \
+        > "$STUBS/swaymsg.get_workspaces"
+    printf '{"name": "default"}\n' > "$STUBS/swaymsg.get_binding_state"
+    expect "sway: workspace name suffixes, unfocused ones cut" \
+        ': web|: infrast…|: customer-support-tickets|||foo-bar-b…' \
+        "$(I3_WORKSPACES_RETRY_S=0 run_sway timeout 5 "$SCRIPTS/i3-workspaces" | sed -n 1p | jq -r '[.list[].suffix] | join("|")')"
 }
 
 test_i3_mode() {
@@ -680,6 +713,34 @@ test_yuck() {
         ok "workspace click by name through ws-pick"
     else
         fail "workspace click not ~/bin/ws-pick --go '\${ws.name}'"
+    fi
+    # Long texts are cut by the scripts (status-blocks, i3-workspaces), not
+    # with :limit-width: it makes GTK ellipsize, and the centerbox squeezed
+    # every block of the status half to half the bar.
+    local name down other other_down
+    expect "no :limit-width in the bar's labels" "" \
+        "$(sed -n '/^(defwidget workspace-buttons /,/^;; A section title/p; /^(defwidget block-label /,/^$/p' "$YUCK" | grep -F ':limit-width' || true)"
+    if grep -qF '(label :visible {ws.suffix != ""} :text {ws.suffix})' "$YUCK"; then
+        ok "workspace name from i3-workspaces' suffix"
+    else
+        fail "workspace name not from i3-workspaces' suffix"
+    fi
+    # The signal before the network name, so a cut keeps it.
+    expect "wireless: signal first" 'format_up = "W: %quality (%essid)"' \
+        "$(grep -o 'format_up = "W: [^"]*"' "$HERE/../../.config/i3status/config")"
+    # A "down" network block is noise while the other one is up.
+    for block in "ethernet,E: down,wireless,W: down" "wireless,W: down,ethernet,E: down"; do
+        IFS=, read -r name down other other_down <<< "$block"
+        if grep -qF "(block :name \"$name\" :hide {(blocks?.$name?.full_text ?: \"\") == \"$down\" && (blocks?.$other?.full_text ?: \"$other_down\") != \"$other_down\"}" "$YUCK"; then
+            ok "$name hidden while down and $other up"
+        else
+            fail "$name not hidden while down and $other up"
+        fi
+    done
+    if grep -qF ':visible {(blocks?.[name]?.full_text ?: "") != "" && hide != true}' "$YUCK"; then
+        ok "block applies :hide"
+    else
+        fail "block ignores :hide"
     fi
     # Commands only: comments may name i3-msg.
     expect "no i3-msg in the eww config" "" "$(grep -rl 'i3-msg -' "$YUCK" "$SCRIPTS" || true)"

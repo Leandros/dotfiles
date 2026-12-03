@@ -779,8 +779,8 @@ New link or system file: install function, `check_link` or `cmp` check in
   as `bash`) watches `udevadm monitor` input add/change events and, once they
   settle, runs `kb <kb show>` and `touchpad restore` (the session's last
   choice). Installers that run `udevadm trigger` re-add every input device.
-- i3status `wireless`: `W: %essid (%quality)`, `format_quality = "%d%s"`
-  (no padding).
+- i3status `wireless`: `W: %quality (%essid)` (signal first, so the eww
+  bar's cut keeps it; 2026-12-02), `format_quality = "%d%s"` (no padding).
 - xrdp (desktop): packages `xrdp xorgxrdp` (Debian/Ubuntu, 0.9: the unit
   runs it as `User=xrdp`), `xrdp xorgxrdp-glamor` (Fedora, EPEL 9; 0.10:
   root unless `runtime_user`/`runtime_group` are set; the packages ship
@@ -949,7 +949,18 @@ New link or system file: install function, `check_link` or `cmp` check in
   choice). Disks are colored by usage (75 %, 90 %). Every tooltip is a widget tooltip:
   with a label `:tooltip` text the bar sometimes came up 0 px high, and the
   reopen guard reopening too early made it worse (`BAR_SIZE_CHECK_S`).
-  Each `for` sits in a box of its own (no widget after it). All details,
+  Each `for` sits in a box of its own (no widget after it).
+  Fit on the laptop (2048 logical px, 2026-12-02: a long Wi-Fi name, a
+  VPN plus Tailscale and named workspaces cut off both ends, clock and
+  tray included): `status-blocks` cuts the wireless block to 20
+  characters and the VPN block to 24 (`LIMITS`, ending in "…");
+  `i3-workspaces` gives each workspace `suffix`, the name after its
+  number, cut to 10 unless focused; the "down" network block is hidden
+  while the other one is up (`block :hide`); the VPN tooltip lists the
+  NetworkManager VPN names. Never `:limit-width` in the bar: it turns on
+  GTK ellipsizing, which also shrinks a label below its limit, and the
+  `centerbox` (both sides `expand`) then gave the status side half the
+  bar and cut every block to about 7 characters. All details,
   network, battery and VPN included, poll only while hovered; the bar
   text is i3status (`disk "/"` for `D:`). Their details (`cpu-info`,
   `mem-info`, `uptime -p`, date for `calendar`) poll only while hovered:

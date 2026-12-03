@@ -14,5 +14,14 @@
 #
 set -euo pipefail
 
+# Long network and VPN names are cut to LIMITS characters with "…", so the
+# bar fits on the laptop (2048 logical px); their tooltips have them in full.
+readonly LIMITS='{"wireless":20,"vpn":24}'
+
 setsid "$HOME/bin/i3status-kb" < /dev/null | sed -u '1,2d; s/^,//' |
-    jq --unbuffered -c 'map({key: .name, value: .}) | from_entries'
+    jq --unbuffered -c --argjson limits "$LIMITS" '
+        map($limits[.name] as $n
+            | if $n != null and (.full_text | length) > $n
+              then .full_text = (.full_text[0:$n - 1] | sub(" +$"; "")) + "…" else . end
+            | {key: .name, value: .})
+        | from_entries'

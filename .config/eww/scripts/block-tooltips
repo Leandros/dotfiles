@@ -26,11 +26,25 @@ battery_tooltip() {
     done
 }
 
+# Active NetworkManager VPN and WireGuard connections (the bar cuts long
+# names), then Tailscale's addresses. `nmcli -t` escapes ":" and "\".
 vpn_tooltip() {
+    local line name ips
+    if command -v nmcli >/dev/null; then
+        while IFS= read -r line; do
+            case "${line##*:}" in
+                vpn|wireguard)
+                    name="${line%:*}"
+                    name="${name//\\:/:}"
+                    printf 'VPN: %s\n' "${name//\\\\/\\}"
+                    ;;
+            esac
+        done < <(timeout "$TIMEOUT_S" nmcli -t -f NAME,TYPE connection show --active 2>/dev/null || true)
+    fi
     command -v tailscale >/dev/null || return 0
-    local ips
     ips="$(timeout "$TIMEOUT_S" tailscale ip 2>/dev/null | paste -sd ' ')" || return 0
     [[ -n "$ips" ]] && printf 'Tailscale: %s\n' "$ips"
+    return 0
 }
 
 # The default output device (sink), by its description.

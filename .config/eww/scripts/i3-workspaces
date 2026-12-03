@@ -17,6 +17,8 @@ set -euo pipefail
 
 readonly RETRY_S="${I3_WORKSPACES_RETRY_S:-1}"
 readonly WM_MSG="$HOME/bin/wm-msg"
+# Characters of an unfocused workspace's name after its number.
+readonly SUFFIX_LIMIT=10
 
 # The X server answers, or sway. sway does not restart in place: its IPC
 # goes only with the session.
@@ -31,12 +33,21 @@ session_alive() {
 workspaces() {
     local mode
     mode="$("$WM_MSG" -t get_binding_state 2>/dev/null | jq -r .name)" || return
-    "$WM_MSG" -t get_workspaces 2>/dev/null | jq -c --arg mode "$mode" '
+    "$WM_MSG" -t get_workspaces 2>/dev/null | jq -c --arg mode "$mode" --argjson limit "$SUFFIX_LIMIT" '
+        # The name after the number ("3: web" -> ": web"), cut to $limit
+        # characters with "…" unless focused; empty without one.
+        def suffix:
+            (.name // "") as $name | (.num | tostring) as $num | (.focused // false) as $focused
+            | if .num < 0 or ($name | startswith($num) | not) or $name == $num then ""
+              else $name[($num | length):]
+                   | if ($focused | not) and length > $limit then (.[0:$limit - 1] | sub(" +$"; "")) + "…" else . end
+              end;
         ($mode | test("^[0-9][a-z]( [0-9][a-z])*$")) as $keymap
         | (if $keymap then [$mode | splits(" ") | {key: .[0:1], value: .[1:2]}] | from_entries
            else {} end) as $keys
         | {keymap: $keymap,
-           list: map(. + {key: (if .num >= 0 then ($keys[.num % 10 | tostring] // "") else "" end)})}'
+           list: map(. + {key: (if .num >= 0 then ($keys[.num % 10 | tostring] // "") else "" end),
+                          suffix: suffix})}'
 }
 
 while session_alive; do
