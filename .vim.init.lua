@@ -4416,12 +4416,9 @@ local spec = {
         { "n", "<leader>gn", "<cmd>lua require('telescope.builtin').diagnostics({ bufnr = 0 })<cr>", "LSP: Show Current File Diagnostics" },
         { "n", "<leader>ca", "<cmd>lua code_action_live()<cr>", "LSP: Code Actions" },
         { "n", "<leader>cr", "<cmd>lua codelens_select()<cr>", "LSP: Run Code Lens" },
-        {
-          "v",
-          "<leader>ca",
-          "<cmd>lua vim.lsp.buf.code_action({ range = { start = vim.api.nvim_buf_get_mark(vim.api.nvim_get_current_buf(), '<'), ['end'] = vim.api.nvim_buf_get_mark(vim.api.nvim_get_current_buf(), '>') }})<cr>",
-          "LSP: Code Actions",
-        },
+        -- No range: nvim takes the live selection. The '< and '> marks are
+        -- set only when Visual mode ends, which <cmd> does not do.
+        { "v", "<leader>ca", "<cmd>lua vim.lsp.buf.code_action()<cr>", "LSP: Code Actions" },
         { "n", "<leader>gi", "<cmd>lua require('telescope.builtin').lsp_implementations()<cr>", "LSP: Show Implementations" },
         { "n", "<leader>gg", "<cmd>lua require('telescope.builtin').lsp_document_symbols()<cr>", "LSP: Show Document Symbols" },
         { "n", "<leader>ge", "<cmd>lua require('telescope.builtin').lsp_dynamic_workspace_symbols()<cr>", "LSP: Show Workspace Symbols" },
