@@ -92,11 +92,13 @@ Report, Main.
   `BOOTSTRAP_DOTFILES_REPO`, `BOOTSTRAP_DOTFILES_REF`.
 - Categories: `basic` always; `devtools` (lazygit, direnv, just, typst, stylua,
   rust-analyzer, lspmux, codelldb, KVM/libvirt), `desktop` (the Xorg/i3 desktop) and `desktop-wayland`
-  (sway, Fedora 43+ only: `wayland_supported`) are optional; both desktops
+  (sway, Fedora 43+ only: `wayland_supported`) and `business` (Zoom; the
+  Xorg desktop's distros, `xorg_supported`, needs no desktop category) are
+  optional; both desktops
   can be installed together. `choose_categories` in `main` sets `CATEGORIES` from `BOOTSTRAP_CATEGORIES`
-  (`all`, `""`), else a menu on a terminal, else basic only. Desktop is not
-  offered and is dropped with a warning where `xorg_supported` fails, and
-  desktop-wayland where `wayland_supported` fails (`category_drop` removes
+  (`all`, `""`), else a menu on a terminal, else basic only. A category is
+  not offered and is dropped with a warning where `category_supported`
+  fails (`category_unsupported_reason`; `category_drop` removes
   whole words: `desktop` is a prefix of `desktop-wayland`). Steps
   of a category: `category_step <category> <name> <function>`; other code
   checks `category_selected`. A run with fewer categories removes nothing.
@@ -138,6 +140,11 @@ Report, Main.
   becomes `output * scale` in `~/.config/sway.d/output.conf`.
 - verify.sh: `check_desktop_shared` (either desktop), the Xorg block, and
   `check_wayland`; absence checks for the categories not selected.
+- Zoom (`install_zoom`, step `zoom`, business; 2026-12-03): Zoom's own
+  `.deb`/`.rpm` from `https://zoom.us/client/<ZOOM_VERSION>/`, installed
+  with apt/dnf (they resolve the dependencies), stamp `zoom`. x86_64 only:
+  the aarch64 packages answer 403, so other architectures warn and skip.
+  Newest version: the redirect of `https://zoom.us/client/latest/zoom_x86_64.rpm`.
 
 New tool: choose its category first. Version constant with URL, install
 function with stamp, `step` (basic) or `category_step` in `run_all`,

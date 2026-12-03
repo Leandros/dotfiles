@@ -20,11 +20,12 @@
 #   BOOTSTRAP_DOTFILES_REPO=<url>    dotfiles source (default: GitHub)
 #   BOOTSTRAP_DOTFILES_REF=<branch>  dotfiles branch (default: master)
 #   BOOTSTRAP_NONINTERACTIVE=1       allow a non-tty stdin (CI, tests)
-#   BOOTSTRAP_CATEGORIES="devtools desktop desktop-wayland"|all|""
+#   BOOTSTRAP_CATEGORIES="devtools desktop desktop-wayland business"|all|""
 #                                    optional categories besides basic; prompted
 #                                    when unset on a terminal, basic only otherwise.
 #                                    desktop: Xorg/i3 (Debian, Ubuntu, Fedora,
-#                                    RHEL 9); desktop-wayland: sway (Fedora 43+)
+#                                    RHEL 9); desktop-wayland: sway (Fedora 43+);
+#                                    business: Zoom (the desktop's distros)
 #   BOOTSTRAP_XORG=1                 add desktop, an Xorg/i3 desktop (Debian, Ubuntu,
 #                                    Fedora, RHEL 9); the prompt still asks for the rest
 #   BOOTSTRAP_DPI_SCALE=1|1.5|1.75|2 display scale for the desktops; prompted when unset
@@ -114,6 +115,10 @@ readonly GHOSTTY_COPR="scottames/ghostty"
 readonly ALACRITTY_VERSION="0.17.0"
 # Fedora only (desktops): https://copr.fedorainfracloud.org/coprs/lizardbyte/stable/
 readonly SUNSHINE_COPR="lizardbyte/stable"
+# business category, x86_64 only (the aarch64 packages are not public).
+# https://support.zoom.com/hc/en/article?id=zm_kb&sysparm_article=KB0061222
+# (newest: the redirect of https://zoom.us/client/latest/zoom_x86_64.rpm)
+readonly ZOOM_VERSION="7.2.5.6661"
 # https://github.com/xremap/xremap/releases (Xorg desktop only)
 readonly XREMAP_VERSION="0.15.15"
 # https://crates.io/crates/nmrs-gui (desktops only; needs Rust 1.95+)
@@ -462,11 +467,11 @@ detect_sudo() {
 # Categories
 # =============================================================================
 # basic is always installed. BOOTSTRAP_CATEGORIES selects the optional ones
-# ("devtools desktop desktop-wayland", "all", or "" for basic only). Without
+# ("devtools desktop desktop-wayland business", "all", or "" for basic only). Without
 # it, a terminal gets a prompt and a run without one installs basic only.
 # BOOTSTRAP_XORG=1 adds desktop to the choice. A later run with fewer
 # categories keeps what an earlier run installed.
-readonly OPTIONAL_CATEGORIES=(devtools desktop desktop-wayland)
+readonly OPTIONAL_CATEGORIES=(devtools desktop desktop-wayland business)
 
 category_selected() {
     [[ " $CATEGORIES " == *" $1 "* ]]
@@ -477,6 +482,26 @@ category_label() {
         devtools) echo "dev tools (lazygit, direnv, just, typst, rust-analyzer, lspmux, codelldb)" ;;
         desktop)  echo "desktop environment (Xorg, i3)" ;;
         desktop-wayland) echo "desktop environment (Wayland, sway)" ;;
+        business) echo "business (Zoom)" ;;
+    esac
+}
+
+# Whether this distro can install category $1. business goes with the Xorg
+# desktop: Zoom ships packages for the same distros.
+category_supported() {
+    case "$1" in
+        desktop|business) xorg_supported ;;
+        desktop-wayland)  wayland_supported ;;
+        *) return 0 ;;
+    esac
+}
+
+# Why category $1 is not supported here.
+category_unsupported_reason() {
+    case "$1" in
+        desktop)         echo "no i3 packages for $DISTRO" ;;
+        desktop-wayland) echo "sway only on Fedora $WAYLAND_FEDORA_MIN_MAJOR and newer" ;;
+        business)        echo "only on Debian, Ubuntu, Fedora and RHEL $RHEL_XORG_MAX_MAJOR" ;;
     esac
 }
 
@@ -562,17 +587,12 @@ menu_select() {
     echo "$out"
 }
 
-# Ask which optional categories to install; print them. The desktops are only
-# offered where they can be installed.
+# Ask which optional categories to install; print them. A category is only
+# offered where it can be installed.
 prompt_categories() {
     local offered=() labels=() name i chosen=""
     for name in "${OPTIONAL_CATEGORIES[@]}"; do
-        if [[ "$name" == desktop ]] && ! xorg_supported; then
-            continue
-        fi
-        if [[ "$name" == desktop-wayland ]] && ! wayland_supported; then
-            continue
-        fi
+        category_supported "$name" || continue
         offered+=("$name")
         labels+=("$(category_label "$name")")
     done
@@ -599,15 +619,13 @@ choose_categories() {
         CATEGORIES="$(parse_categories "$CATEGORIES desktop")"
     fi
 
-    if category_selected desktop && ! xorg_supported; then
-        warn "desktop: no i3 packages for $DISTRO, skipping"
-        CATEGORIES="$(category_drop desktop)"
-    fi
-
-    if category_selected desktop-wayland && ! wayland_supported; then
-        warn "desktop-wayland: sway only on Fedora $WAYLAND_FEDORA_MIN_MAJOR and newer, skipping"
-        CATEGORIES="$(category_drop desktop-wayland)"
-    fi
+    local name
+    for name in "${OPTIONAL_CATEGORIES[@]}"; do
+        if category_selected "$name" && ! category_supported "$name"; then
+            warn "$name: $(category_unsupported_reason "$name"), skipping"
+            CATEGORIES="$(category_drop "$name")"
+        fi
+    done
 }
 
 # Print CATEGORIES without $1. Whole words only: desktop is a prefix of
@@ -2503,6 +2521,36 @@ setup_xorg() {
 }
 
 # =============================================================================
+# Business (opt-in)
+# =============================================================================
+# Zoom's own package from its CDN; the distros have none. apt and dnf resolve
+# its dependencies.
+install_zoom() {
+    if [[ "$ARCH" != x86_64 ]]; then
+        warn "zoom: no package for $ARCH, skipping"
+        return
+    fi
+    is_current zoom "$ZOOM_VERSION" /usr/bin/zoom && return
+
+    local pkg
+    case "$DISTRO" in
+        debian|ubuntu)
+            pkg="$WORK_DIR/zoom_amd64.deb"
+            fetch "https://zoom.us/client/$ZOOM_VERSION/zoom_amd64.deb" "$pkg"
+            $SUDO env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \
+                -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold --allow-downgrades "$pkg"
+            ;;
+        fedora|rhel)
+            pkg="$WORK_DIR/zoom_x86_64.rpm"
+            fetch "https://zoom.us/client/$ZOOM_VERSION/zoom_x86_64.rpm" "$pkg"
+            quiet $SUDO dnf install -y -q "$pkg"
+            ;;
+        *) die "zoom: no package for $DISTRO" ;;
+    esac
+    mark_current zoom "$ZOOM_VERSION"
+}
+
+# =============================================================================
 # Wayland / sway desktop (opt-in)
 # =============================================================================
 # sway next to i3; lightdm offers both sessions. Fedora only, tested on 43 to
@@ -3063,6 +3111,9 @@ report() {
         # sed reads all lines: with head, a SIGPIPE fails the pipe.
         print_version cliphist bash -c 'cliphist version | sed -n 1p'
     fi
+    if category_selected business; then
+        print_version zoom cat "$(stamp_path zoom)"
+    fi
     if [[ -d "$BACKUP_DIR" ]]; then
         log "backups in $BACKUP_DIR"
     fi
@@ -3110,6 +3161,7 @@ run_all() {
     step link link_dotfiles
     step xorg setup_xorg
     step wayland setup_wayland
+    category_step business zoom install_zoom
     step zshrc write_zshrc
     step ohmyzsh setup_ohmyzsh
     step shell set_login_shell

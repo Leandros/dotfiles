@@ -52,7 +52,7 @@ grep -q 'VERSION_ID="2"' /etc/os-release && is_al2=1
 # The categories bootstrap.sh installed: BOOTSTRAP_CATEGORIES from run.sh,
 # "all", and the BOOTSTRAP_XORG=1 alias for desktop.
 categories=" ${BOOTSTRAP_CATEGORIES:-} "
-[[ "$categories" == *" all "* ]] && categories=" devtools desktop desktop-wayland "
+[[ "$categories" == *" all "* ]] && categories=" devtools desktop desktop-wayland business "
 [[ "${BOOTSTRAP_XORG:-0}" == "1" ]] && categories+="desktop "
 has_category() { [[ "$categories" == *" $1 "* ]]; }
 
@@ -359,6 +359,24 @@ else
 fi
 if ! has_category desktop && ! has_category desktop-wayland; then
     check_absent "desktop or desktop-wayland" /usr/local/bin/alacritty
+fi
+
+# business: Zoom where the Xorg desktop is supported (x86_64 only).
+if has_category business; then
+    business_expected=0
+    case "$os_id" in
+        debian|ubuntu|fedora) business_expected=1 ;;
+        rocky|almalinux|centos|rhel) [[ "$os_major" -le 9 ]] && business_expected=1 ;;
+    esac
+    [[ "$(uname -m)" == x86_64 ]] || business_expected=0
+    if (( business_expected )); then
+        check_version zoom "$ZOOM_VERSION" cat /usr/local/share/bootstrap/zoom
+        if [[ -x /usr/bin/zoom ]]; then ok "zoom installed"; else fail "/usr/bin/zoom missing"; fi
+    else
+        check_absent business /usr/bin/zoom
+    fi
+else
+    check_absent business /usr/bin/zoom
 fi
 
 # What both desktops (Xorg and sway) install.

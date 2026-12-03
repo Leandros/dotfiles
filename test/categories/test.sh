@@ -2,7 +2,7 @@
 #
 # Tests the install category choice of bootstrap.sh: BOOTSTRAP_CATEGORIES,
 # the BOOTSTRAP_XORG=1 handling, the menu (keys typed into a pseudo terminal),
-# the distros that get each desktop, and the basic-only default without a
+# the distros that get each desktop and business, and the basic-only default without a
 # terminal. Runs the functions from bootstrap.sh, nothing is installed.
 #
 # Usage: test/categories/test.sh
@@ -63,7 +63,8 @@ expect() {
 parse() { run fedora "parse_categories '$1'" 2>&1; }
 expect "parse devtools desktop" "devtools desktop" "$(parse "devtools desktop")"
 expect "parse keeps a fixed order" "devtools desktop desktop-wayland" "$(parse "desktop-wayland desktop devtools")"
-expect "parse all" "devtools desktop desktop-wayland" "$(parse "all")"
+expect "parse all" "devtools desktop desktop-wayland business" "$(parse "all")"
+expect "parse business" "business" "$(parse "business")"
 expect "parse desktop-wayland alone" "desktop-wayland" "$(parse "desktop-wayland")"
 expect "parse basic is implied" "" "$(parse "basic")"
 expect "parse empty" "" "$(parse "")"
@@ -79,7 +80,7 @@ fi
 # shellcheck disable=SC2016 # $CATEGORIES expands in the inner bash.
 choose() { run "$1" 'choose_categories </dev/null; echo "CAT=$CATEGORIES"' "${@:2}" 2>&1; }
 expect "env devtools" "CAT=devtools" "$(choose fedora BOOTSTRAP_CATEGORIES=devtools)"
-expect "env all" "CAT=devtools desktop desktop-wayland" "$(choose fedora BOOTSTRAP_CATEGORIES=all)"
+expect "env all" "CAT=devtools desktop desktop-wayland business" "$(choose fedora BOOTSTRAP_CATEGORIES=all)"
 expect "env desktop-wayland" "CAT=desktop-wayland" "$(choose fedora BOOTSTRAP_CATEGORIES=desktop-wayland)"
 expect "env empty means basic only" "CAT=" "$(choose fedora BOOTSTRAP_CATEGORIES=)"
 expect "BOOTSTRAP_XORG=1 alone is desktop" "CAT=desktop" "$(choose fedora BOOTSTRAP_XORG=1)"
@@ -91,8 +92,9 @@ expect "BOOTSTRAP_XORG=0 adds nothing" "CAT=devtools" \
     "$(choose fedora BOOTSTRAP_XORG=0 BOOTSTRAP_CATEGORIES=devtools)"
 
 out="$(choose amzn2 BOOTSTRAP_CATEGORIES=all)"
-if [[ "$out" == *"desktop:"*"skipping"* && "$out" == *"desktop-wayland:"*"skipping"* && "$out" == *"CAT=devtools" ]]; then
-    ok "desktops on an unsupported distro: warn and skip"
+if [[ "$out" == *"desktop:"*"skipping"* && "$out" == *"desktop-wayland:"*"skipping"* \
+    && "$out" == *"business:"*"skipping"* && "$out" == *"CAT=devtools" ]]; then
+    ok "desktops and business on an unsupported distro: warn and skip"
 else
     fail "desktops on amzn2: $out"
 fi
@@ -110,6 +112,22 @@ for entry in debian:12:desktop ubuntu:22:desktop rhel:9:desktop amzn2:2: amzn202
         fail "desktop-wayland on $distro $major: $out"
     fi
 done
+# business: where the Xorg desktop is supported.
+for entry in debian:12 ubuntu:22 rhel:9 fedora:42 fedora:45; do
+    IFS=: read -r distro major <<< "$entry"
+    expect "business on $distro $major" "CAT=business" \
+        "$(choose "$distro" BOOTSTRAP_CATEGORIES=business DISTRO_MAJOR="$major")"
+done
+for entry in rhel:10 amzn2:2 amzn2023:2023 macos:15; do
+    IFS=: read -r distro major <<< "$entry"
+    out="$(choose "$distro" BOOTSTRAP_CATEGORIES="devtools business" DISTRO_MAJOR="$major" || true)"
+    if [[ "$out" == *"business:"*"skipping"* && "$out" == *"CAT=devtools" ]]; then
+        ok "business on $distro $major: warn and skip"
+    else
+        fail "business on $distro $major: $out"
+    fi
+done
+
 for major in 43 44 45; do
     expect "desktop-wayland on fedora $major" "CAT=desktop-wayland" \
         "$(choose fedora BOOTSTRAP_CATEGORIES=desktop-wayland DISTRO_MAJOR="$major")"
@@ -148,7 +166,7 @@ menu() {
 out="$(in_terminal " $ENTER" "DISTRO=fedora DISTRO_MAJOR=43; echo CAT=\$(prompt_categories).")"
 if [[ "$out" == *"basic is always installed"* && "$out" == *"Up/Down: move"* \
     && "$out" == *"> [ ] dev tools"* && "$out" == *"  [ ] desktop environment (Xorg, i3)"* \
-    && "$out" == *"  [ ] desktop environment (Wayland, sway)"* ]]; then
+    && "$out" == *"  [ ] desktop environment (Wayland, sway)"* && "$out" == *"  [ ] business (Zoom)"* ]]; then
     ok "menu lists the categories, cursor on the first"
 else
     fail "menu list: $out"
@@ -163,13 +181,14 @@ expect "menu both" "CAT=devtools desktop." "$(menu fedora " $DOWN $ENTER")"
 expect "menu all three" "CAT=devtools desktop desktop-wayland." "$(menu fedora " $DOWN $DOWN $ENTER")"
 expect "menu Space Space: unselected" "CAT=." "$(menu fedora "  $ENTER")"
 expect "menu Up in application mode" "CAT=devtools." "$(menu fedora "$DOWN$UP_APP $ENTER")"
-expect "menu stops at the bottom" "CAT=desktop-wayland." "$(menu fedora "$DOWN$DOWN$DOWN $ENTER")"
+expect "menu Down x3 Space: business" "CAT=business." "$(menu fedora "$DOWN$DOWN$DOWN $ENTER")"
+expect "menu stops at the bottom" "CAT=business." "$(menu fedora "$DOWN$DOWN$DOWN$DOWN $ENTER")"
 expect "menu stops at the top" "CAT=devtools." "$(menu fedora "$UP $ENTER")"
 
 # Where the desktop cannot be installed it is not offered.
 out="$(in_terminal "$ENTER" "DISTRO=amzn2 DISTRO_MAJOR=2; prompt_categories >/dev/null")"
-if [[ "$out" == *"dev tools"* && "$out" != *"desktop environment"* ]]; then
-    ok "amzn2 menu offers no desktop"
+if [[ "$out" == *"dev tools"* && "$out" != *"desktop environment"* && "$out" != *"business"* ]]; then
+    ok "amzn2 menu offers no desktop or business"
 else
     fail "amzn2 menu: $out"
 fi
@@ -184,11 +203,12 @@ for entry in debian:12 ubuntu:22 rhel:9 fedora:42; do
     else
         fail "$distro $major menu: $out"
     fi
-    expect "$distro $major menu stops at desktop" "CAT=desktop." "$(menu "$distro" "$DOWN$DOWN $ENTER" "$major")"
+    expect "$distro $major menu: business after desktop" "CAT=business." "$(menu "$distro" "$DOWN$DOWN $ENTER" "$major")"
+    expect "$distro $major menu stops at business" "CAT=business." "$(menu "$distro" "$DOWN$DOWN$DOWN $ENTER" "$major")"
 done
 out="$(in_terminal "$ENTER" "DISTRO=amzn2023 DISTRO_MAJOR=2023; prompt_categories >/dev/null")"
-if [[ "$out" == *"dev tools"* && "$out" != *"desktop environment"* ]]; then
-    ok "amzn2023 menu offers no desktop"
+if [[ "$out" == *"dev tools"* && "$out" != *"desktop environment"* && "$out" != *"business"* ]]; then
+    ok "amzn2023 menu offers no desktop or business"
 else
     fail "amzn2023 menu: $out"
 fi
