@@ -218,6 +218,17 @@ check_devtools() {
         ok "no virt tools on this distro"
     fi
     check_version lazygit "version=$LAZYGIT_VERSION" lazygit --version
+    check_version gh "gh version $GH_VERSION" gh --version
+    if grep -q '^#compdef gh' /usr/local/share/zsh-completions/_gh 2>/dev/null; then
+        ok "gh zsh completion"
+    else
+        fail "gh zsh completion missing"
+    fi
+    if [[ -f /usr/local/share/man/man1/gh.1 && -f /usr/local/share/man/man1/gh-pr-create.1 ]]; then
+        ok "gh man pages"
+    else
+        fail "gh man pages missing"
+    fi
     check_version direnv  "$DIRENV_VERSION" direnv version
     check_version just    "just $JUST_VERSION" just --version
     check_version typst   "typst $TYPST_VERSION" typst --version
@@ -296,7 +307,8 @@ check_devtools() {
 
 check_no_devtools() {
     local path
-    for path in /usr/local/bin/lazygit /usr/local/bin/direnv /usr/local/bin/lspmux \
+    for path in /usr/local/bin/lazygit /usr/local/bin/gh /usr/local/share/zsh-completions/_gh \
+        /usr/local/share/man/man1/gh.1 /usr/local/bin/direnv /usr/local/bin/lspmux \
         /usr/local/bin/just /usr/local/bin/typst /usr/local/bin/stylua \
         "$HOME/.config/lazygit/config.yml" "$HOME/.config/lspmux/config.toml" \
         /etc/systemd/system/lspmux.service "$HOME/.local/share/nvim/lazy/vimspector/gadgets/linux/CodeLLDB"; do

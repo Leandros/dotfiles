@@ -64,6 +64,8 @@ readonly ZOXIDE_VERSION="0.10.0"
 readonly YAZI_VERSION="26.9.1"
 # https://github.com/jesseduffield/lazygit/releases
 readonly LAZYGIT_VERSION="0.66.1"
+# https://github.com/cli/cli/releases (devtools)
+readonly GH_VERSION="2.106.1"
 # https://github.com/astral-sh/uv/releases
 readonly UV_VERSION="0.13.1"
 # https://github.com/sharkdp/fd/releases
@@ -486,7 +488,7 @@ category_selected() {
 
 category_label() {
     case "$1" in
-        devtools) echo "dev tools (lazygit, direnv, just, typst, rust-analyzer, lspmux, codelldb)" ;;
+        devtools) echo "dev tools (lazygit, gh, direnv, just, typst, rust-analyzer, lspmux, codelldb)" ;;
         desktop)
             if desktop_apps_only; then
                 echo "desktop apps (GNOME, no X11)"
@@ -991,6 +993,38 @@ install_lazygit() {
     dir="$(fetch_unpack "$GITHUB/jesseduffield/lazygit/releases/download/v$LAZYGIT_VERSION/lazygit_${LAZYGIT_VERSION}_$asset.tar.gz")"
     install_bin_from "$dir" lazygit
     mark_current lazygit "$LAZYGIT_VERSION"
+}
+
+# .zshrc puts the directory on fpath.
+readonly GH_ZSH_COMPLETION="$PREFIX/share/zsh-completions/_gh"
+readonly GH_MAN_DIR="$PREFIX/share/man/man1"
+
+# GitHub CLI: the release's static Go binary (also AL2), its man pages and
+# its zsh completion.
+install_gh() {
+    if is_current gh "$GH_VERSION" "$PREFIX/bin/gh" && [[ -f "$GH_ZSH_COMPLETION" ]]; then
+        return
+    fi
+    local asset="linux_amd64.tar.gz"
+    if [[ "$OS" == "macos" ]]; then
+        asset="macOS_arm64.zip"
+    elif [[ "$ARCH" == "aarch64" ]]; then
+        asset="linux_arm64.tar.gz"
+    fi
+    local dir root
+    dir="$(fetch_unpack "$GITHUB/cli/cli/releases/download/v$GH_VERSION/gh_${GH_VERSION}_$asset")"
+    root="$(unpacked_root "$dir")"
+    install_bin "$root/bin/gh" gh
+
+    # One page per subcommand: the old version's go first, so pages of
+    # removed subcommands do not stay. gh.1 and gh-*.1 only (ghostty.1).
+    $SUDO rm -f "$GH_MAN_DIR"/gh.1 "$GH_MAN_DIR"/gh-*.1
+    $SUDO install -d "$GH_MAN_DIR"
+    $SUDO install -m 0644 "$root"/share/man/man1/*.1 "$GH_MAN_DIR/"
+
+    "$PREFIX/bin/gh" completion -s zsh > "$WORK_DIR/_gh" || die "gh completion -s zsh failed"
+    $SUDO install -D -m 0644 "$WORK_DIR/_gh" "$GH_ZSH_COMPLETION"
+    mark_current gh "$GH_VERSION"
 }
 
 install_uv() {
@@ -3254,6 +3288,8 @@ report() {
     fi
     if category_selected devtools; then
         print_version lazygit lazygit --version
+        # sed reads all lines: with head, a SIGPIPE fails the pipe.
+        print_version gh bash -c 'gh --version | sed -n 1p'
         print_version direnv direnv version
         print_version just just --version
         print_version typst typst --version
@@ -3332,6 +3368,7 @@ run_all() {
     step zoxide install_zoxide
     step yazi install_yazi
     category_step devtools lazygit install_lazygit
+    category_step devtools gh install_gh
     step uv install_uv
     step fd install_fd
     step dua install_dua

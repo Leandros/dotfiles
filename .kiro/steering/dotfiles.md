@@ -91,7 +91,7 @@ Report, Main.
   steps. Env: `BOOTSTRAP_CATEGORIES`, `BOOTSTRAP_XORG=1` (adds `desktop`;
   the prompt still runs), `BOOTSTRAP_DPI_SCALE`, `BOOTSTRAP_NONINTERACTIVE=1`,
   `BOOTSTRAP_DOTFILES_REPO`, `BOOTSTRAP_DOTFILES_REF`.
-- Categories: `basic` always; `devtools` (lazygit, direnv, just, typst, stylua,
+- Categories: `basic` always; `devtools` (lazygit, gh, direnv, just, typst, stylua,
   rust-analyzer, lspmux, codelldb, KVM/libvirt), `desktop` (the Xorg/i3 desktop) and `desktop-wayland`
   (sway, Fedora 43+ only: `wayland_supported`) and `business` (Zoom, Tailscale; the
   desktop's distros, `xorg_supported || desktop_apps_only`, needs no desktop category) are
@@ -610,6 +610,13 @@ New link or system file: install function, `check_link` or `cmp` check in
   `cha.btime` is nil, so `sort btime` (the config's default) ordered
   nothing and `linemode btime` was empty. Stamp `<version>+<target>`.
   verify.sh checks the build with `ldd`.
+- gh (`install_gh`, step `gh`, devtools; 2026-12-04): the release archive
+  (`GH_VERSION`; static Go binary, also AL2; `macOS_arm64.zip` on macOS),
+  its man pages into `$PREFIX/share/man/man1` (`gh.1` and `gh-*.1` of the
+  old version removed first: one page per subcommand; not `gh*.1`, which
+  would take `ghostty.1`) and `gh completion -s zsh` into
+  `$PREFIX/share/zsh-completions/_gh` (on `.zshrc`'s fpath). The stamp
+  check also wants the completion file, so an install without it repeats.
 - Rust is not pinned: `install_rust` runs `rustup toolchain install stable`
   (installs or updates) and `rustup default stable` on every run. The
   `rust-analyzer` in `~/.cargo/bin` is a rustup proxy that runs the default
