@@ -340,6 +340,11 @@ bindsym Ctrl+Alt+BackSpace exec systemctl --user stop sway-session.target; exit
 bindsym $mod+Shift+k move scratchpad
 bindsym $mod+k scratchpad show
 
+# Quake-style terminal (bin/dropdown), shared by all workspaces: $mod +
+# the key left of 1 (keycode 49: ^ in de and Bone 2, ` in us).
+for_window [app_id="^dropdown$"] floating enable, border pixel 2, resize set width 100 ppt height 40 ppt, move position 0 0
+bindcode $mod+49 exec ~/bin/dropdown
+
 # Back to the previous workspace.
 bindsym $mod+Tab workspace back_and_forth
 

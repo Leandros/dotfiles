@@ -2634,6 +2634,7 @@ link_xorg_dotfiles() {
     link "$d/bin/syncthing-status" "$HOME/bin/syncthing-status"
     link "$d/bin/wm-msg" "$HOME/bin/wm-msg"
     link "$d/bin/ws-pick" "$HOME/bin/ws-pick"
+    link "$d/bin/dropdown" "$HOME/bin/dropdown"
     link "$d/bin/idle-timeout" "$HOME/bin/idle-timeout"
     link "$d/bin/screenshot" "$HOME/bin/screenshot"
     link "$d/.xinitrc" "$HOME/.xinitrc"
@@ -3121,7 +3122,7 @@ link_wayland_dotfiles() {
     # feh: images fit the window.
     link "$d/.config/feh" "$HOME/.config/feh"
     for name in kb i3status-kb pwr theme flightmode touchpad charge caffeinate fan smb bar \
-        pkill-display term syncthing-status wm-msg ws-pick idle-timeout screenshot sway-autostart kanshi-save clip-pick \
+        pkill-display term syncthing-status wm-msg ws-pick dropdown idle-timeout screenshot sway-autostart kanshi-save clip-pick \
         vmware-ungrab; do
         link "$d/bin/$name" "$HOME/bin/$name"
     done

@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+#
+# dropdown - a quake-style terminal on any workspace (i3 and sway).
+#
+# One Alacritty with the class (sway: app_id) "dropdown", shared by all
+# workspaces, kept in the scratchpad. The first call starts it (the
+# for_window rule in the i3 and sway configs floats it at the top); when
+# it has the focus a call hides it; otherwise (hidden, or shown on another
+# workspace) a call brings it here, sized to this output.
+#
+# Usage: dropdown   ($mod + the key left of 1)
+#
+set -euo pipefail
+
+readonly WM_MSG="$HOME/bin/wm-msg"
+readonly NAME="dropdown"
+readonly GEOMETRY="resize set width 100 ppt height 40 ppt, move position 0 0"
+
+# Prints "focused" or "unfocused" for the dropdown window, nothing without one.
+state() {
+    "$WM_MSG" -t get_tree | jq -r --arg name "$NAME" '
+        first(.. | objects
+            | select(.app_id? == $name or .window_properties?.class? == $name)
+            | if .focused then "focused" else "unfocused" end) // empty'
+}
+
+main() {
+    local criteria
+    if [[ -n "${SWAYSOCK:-}" ]]; then
+        criteria="[app_id=\"^$NAME\$\"]"
+    else
+        criteria="[class=\"^$NAME\$\"]"
+    fi
+    case "$(state)" in
+        focused) "$WM_MSG" -q "$criteria move scratchpad" ;;
+        # Through the scratchpad: also takes it from another workspace.
+        unfocused) "$WM_MSG" -q "$criteria move scratchpad, scratchpad show, $GEOMETRY" ;;
+        *) setsid -f alacritty --class "$NAME" > /dev/null 2>&1 ;;
+    esac
+}
+
+main "$@"
