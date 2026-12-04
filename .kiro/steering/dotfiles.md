@@ -826,6 +826,10 @@ New link or system file: install function, `check_link` or `cmp` check in
   `.vscode/settings.json`). Each root's settings come from codesettings,
   whose `root_dir` searches `.vscode` upward from the buffer. Bootstrap
   installs the commit in `lazy-lock.json`.
+- Typst (2026-12-04): tinymist is a Mason `ensure_installed` server (the
+  enable loop starts every Mason server); typst-preview.nvim uses the same
+  binary (`dependencies_bin`), not its own download. The loop runs before
+  Mason's first install finishes: the server starts from the next nvim.
 - Neogit is installed. Diffview is a Neogit dependency only; upstream has no
   commits since 2024-06-13.
 - Headless tests: `nvim --headless +"luafile t.lua"` loads the full config.

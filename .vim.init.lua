@@ -2303,6 +2303,7 @@ local spec = {
         "lua_ls",
         "vimls",
         "tombi",
+        "tinymist", -- typst; typst-preview.nvim uses the same binary
       },
     },
   }, -- end mason_lspconfig
@@ -4850,8 +4851,8 @@ local spec = {
     lazy = false, -- or ft = 'typst'
     version = '1.*',
     opts = {
-      -- if you want to use tinymist from mason:
-      -- dependencies_bin = { tinymist = 'tinymist' }
+      -- Mason's tinymist (the LSP), not a second download.
+      dependencies_bin = { tinymist = "tinymist" },
     },
   }, -- end typst-preview.nvim
 
