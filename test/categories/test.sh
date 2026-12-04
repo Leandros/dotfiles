@@ -24,7 +24,7 @@ ok()   { printf 'ok:   %s\n' "$*"; }
 {
     grep -E '^(log|warn|die)\(\) ' "$BOOTSTRAP"
     grep -E '^readonly (XORG_DISTROS|RHEL_XORG_MAX_MAJOR|WAYLAND_[A-Z_]+|OPTIONAL_CATEGORIES|ESC|CLEAR_LINE|ARROW_[A-Z_]+|KEY_[A-Z_]+)=' "$BOOTSTRAP"
-    sed -n '/^xorg_supported() {$/,/^}$/p; /^wayland_supported() {$/,/^}$/p; /^menu_select() {$/,/^}$/p' "$BOOTSTRAP"
+    sed -n '/^xorg_supported() {$/,/^}$/p; /^desktop_apps_only() {$/,/^}$/p; /^wayland_supported() {$/,/^}$/p; /^menu_select() {$/,/^}$/p' "$BOOTSTRAP"
     sed -n '/^category_[a-z_]*() {$/,/^}$/p; /^[a-z]*_categories() {$/,/^}$/p' "$BOOTSTRAP"
 } > "$FUNCS"
 
@@ -100,7 +100,11 @@ else
 fi
 # shellcheck disable=SC2016 # $CATEGORIES expands in the inner bash.
 out="$(run rhel 'DISTRO_MAJOR=10; choose_categories </dev/null; echo "CAT=$CATEGORIES"' BOOTSTRAP_CATEGORIES=desktop 2>&1)"
-if [[ "$out" == *"skipping"* && "$out" == *"CAT=" ]]; then ok "desktop on RHEL 10 skipped"; else fail "desktop on RHEL 10: $out"; fi
+if [[ "$out" != *"skipping"* && "$out" == *"CAT=desktop" ]]; then
+    ok "desktop on RHEL 10: kept (the apps, no X11)"
+else
+    fail "desktop on RHEL 10: $out"
+fi
 
 # sway: Fedora 43 and newer only. The Xorg desktop stays where it is supported.
 for entry in debian:12:desktop ubuntu:22:desktop rhel:9:desktop amzn2:2: amzn2023:2023: fedora:42:desktop; do
@@ -113,12 +117,12 @@ for entry in debian:12:desktop ubuntu:22:desktop rhel:9:desktop amzn2:2: amzn202
     fi
 done
 # business: where the Xorg desktop is supported.
-for entry in debian:12 ubuntu:22 rhel:9 fedora:42 fedora:45; do
+for entry in debian:12 ubuntu:22 rhel:9 rhel:10 fedora:42 fedora:45; do
     IFS=: read -r distro major <<< "$entry"
     expect "business on $distro $major" "CAT=business" \
         "$(choose "$distro" BOOTSTRAP_CATEGORIES=business DISTRO_MAJOR="$major")"
 done
-for entry in rhel:10 amzn2:2 amzn2023:2023 macos:15; do
+for entry in amzn2:2 amzn2023:2023 macos:15; do
     IFS=: read -r distro major <<< "$entry"
     out="$(choose "$distro" BOOTSTRAP_CATEGORIES="devtools business" DISTRO_MAJOR="$major" || true)"
     if [[ "$out" == *"business:"*"skipping"* && "$out" == *"CAT=devtools" ]]; then
@@ -206,6 +210,16 @@ for entry in debian:12 ubuntu:22 rhel:9 fedora:42; do
     expect "$distro $major menu: business after desktop" "CAT=business." "$(menu "$distro" "$DOWN$DOWN $ENTER" "$major")"
     expect "$distro $major menu stops at business" "CAT=business." "$(menu "$distro" "$DOWN$DOWN$DOWN $ENTER" "$major")"
 done
+# RHEL 10: no Xorg or sway; desktop is the apps in RHEL's GNOME session.
+out="$(in_terminal "$ENTER" "DISTRO=rhel DISTRO_MAJOR=10; prompt_categories >/dev/null")"
+if [[ "$out" == *"  [ ] desktop apps (GNOME, no X11)"* && "$out" != *"(Xorg, i3)"* && "$out" != *"Wayland"* \
+    && "$out" == *"business"* ]]; then
+    ok "rhel 10 menu offers desktop apps and business, no X11 or sway"
+else
+    fail "rhel 10 menu: $out"
+fi
+expect "rhel 10 menu Down Space: desktop" "CAT=desktop." "$(menu rhel "$DOWN $ENTER" 10)"
+expect "rhel 10 menu Down Down Space: business" "CAT=business." "$(menu rhel "$DOWN$DOWN $ENTER" 10)"
 out="$(in_terminal "$ENTER" "DISTRO=amzn2023 DISTRO_MAJOR=2023; prompt_categories >/dev/null")"
 if [[ "$out" == *"dev tools"* && "$out" != *"desktop environment"* && "$out" != *"business"* ]]; then
     ok "amzn2023 menu offers no desktop or business"

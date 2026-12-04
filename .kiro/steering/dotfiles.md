@@ -58,6 +58,7 @@ Read before changes to `bootstrap.sh`, its tests, or any tool config. The
 | `wayland-session/sway-dotfiles.desktop` | `/usr/share/wayland-sessions/` (root copy, 0644; lightdm reads only `/usr/share`) |
 | `~/.config/sway.d/` | real directory, never a link: `output.conf` (bootstrap), `theme.conf` (`bin/theme`), `kb.conf` (`bin/kb`) |
 | `xkb/symbols/bone2` | generated from `.Xmodmap` by `xkb/xmodmap-to-xkb.py`; regenerate when `.Xmodmap` changes |
+| `xkb/rules/evdev.xml` | user XKB registry: names `bone2` so GNOME lists it (RHEL 10 desktop apps) |
 | `xkb/symbols/usuml` | hand-written: `us(basic)` plus ä ö ü (Shift: Ä Ö Ü) on right Alt + a, o, u (`level3(ralt_switch)`); for the ErgoDox, which sends US keys (2026-11-25) |
 | `xorg-conf/*.conf` | `/etc/X11/xorg.conf.d/` (root copy) |
 | `sshd-conf/50-color-scheme.conf` | `/etc/ssh/sshd_config.d/` (root copy, Linux, where sshd_config includes the directory; not AL2) |
@@ -93,7 +94,7 @@ Report, Main.
 - Categories: `basic` always; `devtools` (lazygit, direnv, just, typst, stylua,
   rust-analyzer, lspmux, codelldb, KVM/libvirt), `desktop` (the Xorg/i3 desktop) and `desktop-wayland`
   (sway, Fedora 43+ only: `wayland_supported`) and `business` (Zoom, Tailscale; the
-  Xorg desktop's distros, `xorg_supported`, needs no desktop category) are
+  desktop's distros, `xorg_supported || desktop_apps_only`, needs no desktop category) are
   optional; both desktops
   can be installed together. `choose_categories` in `main` sets `CATEGORIES` from `BOOTSTRAP_CATEGORIES`
   (`all`, `""`), else a menu on a terminal, else basic only. A category is
@@ -145,6 +146,37 @@ Report, Main.
   with apt/dnf (they resolve the dependencies), stamp `zoom`. x86_64 only:
   the aarch64 packages answer 403, so other architectures warn and skip.
   Newest version: the redirect of `https://zoom.us/client/latest/zoom_x86_64.rpm`.
+- RHEL 10 (2026-12-04): EL10 + EPEL 10 have no Xorg server (Xwayland
+  only), i3, sway, swaybg, swayidle, swaylock, kanshi, fuzzel, grim, slurp,
+  lightdm, dunst, feh, rofi, picom or blueman (checked in `almalinux:10`);
+  wlroots is 0.18. So there `desktop` is the apps alone (`desktop_apps_only`:
+  rhel above `RHEL_XORG_MAX_MAJOR`; menu label "desktop apps (GNOME, no
+  X11)"), installed by `setup_desktop_apps` (step `desktop-apps`, after
+  `wayland`) into RHEL's own GNOME session, left as shipped (the user's
+  choice: the default window manager is the most stable): Firefox, VLC,
+  Okular, Remmina, Syncthing (enabled), btop, pavucontrol, cifs-utils,
+  samba-client, firewall-config, Alacritty (with its theme follower, which
+  reads GNOME's color-scheme); virt-manager with devtools. No window
+  manager, bar, xremap, idle, lock, power-mode, sleep, logind or console
+  settings, no display scale prompt. The one GNOME change is the keyboard
+  (`setup_gnome_keyboard`, 2026-12-04): `xkb` linked to `~/.config/xkb`
+  (as on sway), `bone2` appended to `org.gnome.desktop.input-sources
+  sources` and `ctrl:swap_lalt_lctl` (`CONSOLE_XKB_OPTIONS`) to
+  `xkb-options`, after what the user has; a fresh user has no sources
+  (GNOME then uses localed's), so localed's X11 layouts, else `us`, come
+  first. mutter 49.4 compiles `bone2` from `~/.config/xkb` (libxkbcommon
+  default include paths) and gnome-desktop 3/4 lists it from
+  `xkb/rules/evdev.xml` (user registry; checked in `almalinux:10`, not in a
+  real GNOME session). Without a session bus (bootstrap over ssh) gsettings
+  runs in `dbus-run-session` (package `dbus-daemon`); the private dconf
+  service writes the same `~/.config/dconf/user`, read at the next login.
+  `kb` does not handle GNOME: GNOME's switcher (Super+Space) instead. Test:
+  `test/gnome-keyboard/test.sh` (stubs). No wezterm (copr: no EL10 chroot),
+  ghostty (Fedora only), EasyEffects (not in EPEL 10). `setup_xorg` returns
+  quietly there. Alacritty's `linux.toml` assumes the Ctrl/Alt swap, which
+  GNOME does not do. `business` moved with it (Zoom's rpm, Tailscale's
+  `rhel/10` repository). Test distro `alma10` (`almalinux:10`) in
+  `test/bootstrap/run.sh`.
 - Tailscale (`install_tailscale`, step `tailscale`, business; 2026-12-03):
   Tailscale's own repository (`TAILSCALE_PKGS_URL`, the stable track, no
   pin): `fedora/tailscale.repo`, `rhel/<major>/tailscale.repo` into
@@ -601,7 +633,7 @@ New link or system file: install function, `check_link` or `cmp` check in
 ## Tests
 
 - `test/bootstrap/run.sh <distro>`: distros `debian12 ubuntu2204 fedora43
-  fedora44 fedora45 rocky9 al2 al2023`. Snapshots the working tree (uncommitted files
+  fedora44 fedora45 rocky9 alma10 al2 al2023`. Snapshots the working tree (uncommitted files
   too) into a git repo mounted at `/src`, runs bootstrap twice with
   `BOOTSTRAP_CATEGORIES` (default `"devtools desktop"`; `BOOTSTRAP_CATEGORIES=
   run.sh <distro>` for basic only) and `BOOTSTRAP_DPI_SCALE=1.5`, then
@@ -628,7 +660,7 @@ New link or system file: install function, `check_link` or `cmp` check in
   `test/thinkpad-fan/test.sh`, `test/lock-pam/test.sh` (docker),
   `test/autorandr-hook/test.sh`,
   `test/input-restore/test.sh`,
-  `test/tailscale/test.sh`, `test/mosh/test.sh`,
+  `test/tailscale/test.sh`, `test/mosh/test.sh`, `test/gnome-keyboard/test.sh`,
   `test/fetch/test.sh` (`fetch_unpack` must die on a failed download: it runs
   in `$(...)`, where `set -e` does not apply),
   `test/system-sleep/power-button-wake.sh`, `test/system-sleep/vmware-suspend.sh`,

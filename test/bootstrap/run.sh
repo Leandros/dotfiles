@@ -5,7 +5,7 @@
 #
 # Usage:
 #   test/bootstrap/run.sh                 all distros
-#   test/bootstrap/run.sh al2 debian12    subset (debian12 ubuntu2204 fedora43 fedora44 fedora45 rocky9 al2 al2023)
+#   test/bootstrap/run.sh al2 debian12    subset (debian12 ubuntu2204 fedora43 fedora44 fedora45 rocky9 alma10 al2 al2023)
 #   BOOTSTRAP_CATEGORIES= test/bootstrap/run.sh al2
 #                                         basic only; default "devtools desktop"
 #   BOOTSTRAP_CATEGORIES="devtools desktop desktop-wayland" test/bootstrap/run.sh fedora45
@@ -22,7 +22,7 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
 readonly HERE REPO
 readonly LOG_DIR="$HERE/logs"
-readonly ALL_DISTROS="debian12 ubuntu2204 fedora43 fedora44 fedora45 rocky9 al2 al2023"
+readonly ALL_DISTROS="debian12 ubuntu2204 fedora43 fedora44 fedora45 rocky9 alma10 al2 al2023"
 # Optional categories for both runs and verify.sh; empty: basic only.
 readonly CATEGORIES="${BOOTSTRAP_CATEGORIES-devtools desktop}"
 readonly IMAGE_PREFIX="dotfiles-bootstrap"
@@ -35,6 +35,8 @@ base_image() {
         fedora44)   echo "fedora:44" ;;
         fedora45)   echo "fedora:45" ;;
         rocky9)     echo "rockylinux:9" ;;
+        # RHEL 10: desktop is the apps alone (no Xorg or sway in EL10).
+        alma10)     echo "almalinux:10" ;;
         al2)        echo "amazonlinux:2" ;;
         al2023)     echo "amazonlinux:2023" ;;
         *) echo "unknown distro: $1" >&2; exit 1 ;;
@@ -50,7 +52,7 @@ pkg_cmd() {
         # kmscon is the Fedora 45 console; on 43 and 44 it stands in for it.
         # Container images leave it out either way.
         fedora43|fedora44|fedora45) echo "dnf install -y -q sudo shadow-utils kmscon openssh-server && dnf clean all" ;;
-        al2023|rocky9) echo "dnf install -y -q sudo shadow-utils openssh-server && dnf clean all" ;;
+        al2023|rocky9|alma10) echo "dnf install -y -q sudo shadow-utils openssh-server && dnf clean all" ;;
     esac
 }
 

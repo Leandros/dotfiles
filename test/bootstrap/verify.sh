@@ -333,9 +333,10 @@ check_lock_pam() {
 }
 
 # Desktop checks: distros where bootstrap installs a desktop (Xorg: RHEL only
-# up to 9; sway: Fedora 43 and newer).
+# up to 9; sway: Fedora 43 and newer). RHEL 10: desktop is the apps alone.
 xorg_expected=0
 wayland_expected=0
+apps_expected=0
 eval "$(grep -E '^readonly WAYLAND_FEDORA_MIN_MAJOR=' "$SRC/bootstrap.sh")"
 # shellcheck disable=SC1091
 os_id="$(. /etc/os-release && echo "$ID")"
@@ -344,7 +345,9 @@ os_major="$(. /etc/os-release && echo "${VERSION_ID%%.*}")"
 if has_category desktop; then
     case "$os_id" in
         debian|ubuntu|fedora) xorg_expected=1 ;;
-        rocky|almalinux|centos|rhel) [[ "$os_major" -le 9 ]] && xorg_expected=1 ;;
+        rocky|almalinux|centos|rhel)
+            if [[ "$os_major" -le 9 ]]; then xorg_expected=1; else apps_expected=1; fi
+            ;;
     esac
 else
     check_absent desktop "$HOME/.xinitrc"
@@ -361,13 +364,12 @@ if ! has_category desktop && ! has_category desktop-wayland; then
     check_absent "desktop or desktop-wayland" /usr/local/bin/alacritty
 fi
 
-# business: Zoom (x86_64 only) and Tailscale where the Xorg desktop is
-# supported.
+# business: Zoom (x86_64 only) and Tailscale where desktop is supported.
 if has_category business; then
     business_expected=0
     case "$os_id" in
         debian|ubuntu|fedora) business_expected=1 ;;
-        rocky|almalinux|centos|rhel) [[ "$os_major" -le 9 ]] && business_expected=1 ;;
+        rocky|almalinux|centos|rhel) business_expected=1 ;;
     esac
     zoom_expected="$business_expected"
     [[ "$(uname -m)" == x86_64 ]] || zoom_expected=0
@@ -1034,6 +1036,37 @@ if [[ $xorg_expected -eq 1 ]]; then
 fi
 if [[ $wayland_expected -eq 1 ]]; then
     check_wayland
+fi
+# RHEL 10: the apps in RHEL's GNOME; nothing of the window manager setups.
+if [[ $apps_expected -eq 1 ]]; then
+    for bin in alacritty firefox vlc okular remmina syncthing btop pavucontrol virt-manager; do
+        if [[ "$bin" == virt-manager ]] && ! has_category devtools; then continue; fi
+        if command -v "$bin" >/dev/null; then ok "desktop apps: $bin"; else fail "desktop apps: $bin missing"; fi
+    done
+    check_link "$HOME/.config/alacritty/alacritty.toml" "$D/.config/alacritty/alacritty.toml"
+    if [[ "$(systemctl --user is-enabled syncthing.service 2>/dev/null || true)" == enabled ]]; then
+        ok "desktop apps: syncthing enabled"
+    else
+        fail "desktop apps: syncthing not enabled"
+    fi
+    # GNOME keyboard: Bone 2 from ~/.config/xkb and the left Alt/Ctrl swap.
+    check_link "$HOME/.config/xkb" "$D/xkb"
+    gnome_sources="$(dbus-run-session -- gsettings get org.gnome.desktop.input-sources sources 2>/dev/null || true)"
+    if [[ "$gnome_sources" == *"('xkb', 'bone2')"* ]]; then
+        ok "desktop apps: bone2 in GNOME's input sources"
+    else
+        fail "desktop apps: GNOME input sources: $gnome_sources"
+    fi
+    gnome_options="$(dbus-run-session -- gsettings get org.gnome.desktop.input-sources xkb-options 2>/dev/null || true)"
+    if [[ "$gnome_options" == *"'ctrl:swap_lalt_lctl'"* ]]; then
+        ok "desktop apps: Alt/Ctrl swap in GNOME's xkb options"
+    else
+        fail "desktop apps: GNOME xkb options: $gnome_options"
+    fi
+    check_absent "an X11 desktop" "$HOME/.xinitrc"
+    check_absent "an X11 desktop" "$HOME/.xprofile"
+    check_absent "a window manager setup" /usr/local/bin/eww
+    check_absent "a window manager setup" "$HOME/.config/i3"
 fi
 
 check_pin "$HOME/.oh-my-zsh" "$OHMYZSH_REF"

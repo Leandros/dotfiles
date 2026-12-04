@@ -24,7 +24,8 @@
 #                                    optional categories besides basic; prompted
 #                                    when unset on a terminal, basic only otherwise.
 #                                    desktop: Xorg/i3 (Debian, Ubuntu, Fedora,
-#                                    RHEL 9); desktop-wayland: sway (Fedora 43+);
+#                                    RHEL 9; RHEL 10: the apps, in GNOME);
+#                                    desktop-wayland: sway (Fedora 43+);
 #                                    business: Zoom, Tailscale (the desktop's distros)
 #   BOOTSTRAP_XORG=1                 add desktop, an Xorg/i3 desktop (Debian, Ubuntu,
 #                                    Fedora, RHEL 9); the prompt still asks for the rest
@@ -486,17 +487,24 @@ category_selected() {
 category_label() {
     case "$1" in
         devtools) echo "dev tools (lazygit, direnv, just, typst, rust-analyzer, lspmux, codelldb)" ;;
-        desktop)  echo "desktop environment (Xorg, i3)" ;;
+        desktop)
+            if desktop_apps_only; then
+                echo "desktop apps (GNOME, no X11)"
+            else
+                echo "desktop environment (Xorg, i3)"
+            fi
+            ;;
         desktop-wayland) echo "desktop environment (Wayland, sway)" ;;
         business) echo "business (Zoom, Tailscale)" ;;
     esac
 }
 
-# Whether this distro can install category $1. business goes with the Xorg
-# desktop: Zoom ships packages for the same distros.
+# Whether this distro can install category $1. business goes with the
+# desktop: Zoom ships packages for the same distros. On RHEL 10 desktop is
+# the apps alone (desktop_apps_only).
 category_supported() {
     case "$1" in
-        desktop|business) xorg_supported ;;
+        desktop|business) xorg_supported || desktop_apps_only ;;
         desktop-wayland)  wayland_supported ;;
         *) return 0 ;;
     esac
@@ -507,7 +515,7 @@ category_unsupported_reason() {
     case "$1" in
         desktop)         echo "no i3 packages for $DISTRO" ;;
         desktop-wayland) echo "sway only on Fedora $WAYLAND_FEDORA_MIN_MAJOR and newer" ;;
-        business)        echo "only on Debian, Ubuntu, Fedora and RHEL $RHEL_XORG_MAX_MAJOR" ;;
+        business)        echo "only on Debian, Ubuntu, Fedora and RHEL" ;;
     esac
 }
 
@@ -1327,7 +1335,7 @@ install_codelldb() {
 # Amazon Linux: no libvirt in AL2023, EC2 has no nested KVM; macOS: no KVM.
 install_virt() {
     local gui=""
-    desktop_requested && gui="virt-manager"
+    { desktop_requested || desktop_apps_requested; } && gui="virt-manager"
     case "$DISTRO" in
         debian|ubuntu)
             local qemu="qemu-system-x86"
@@ -1463,6 +1471,12 @@ xorg_supported() {
     if [[ "$DISTRO" == "rhel" && "$DISTRO_MAJOR" -gt "$RHEL_XORG_MAX_MAJOR" ]]; then
         return 1
     fi
+}
+
+# RHEL 10 and newer: no Xorg, i3 or sway in EL10 and EPEL 10 (2026-12), so
+# desktop installs the apps only (setup_desktop_apps).
+desktop_apps_only() {
+    [[ "$DISTRO" == "rhel" && "$DISTRO_MAJOR" -gt "$RHEL_XORG_MAX_MAJOR" ]]
 }
 
 # Tools referenced by .xprofile and the i3 config. Versions
@@ -2497,6 +2511,8 @@ setup_xorg() {
         return
     fi
     if ! xorg_supported; then
+        # RHEL 10: setup_desktop_apps installs desktop.
+        desktop_apps_only && return
         warn "xorg: no i3 packages for $DISTRO, skipping"
         return
     fi
@@ -2534,6 +2550,92 @@ setup_xorg() {
     write_xresources "$DPI_SCALE"
     write_idle_conf
     configure_console_font "$DPI_SCALE"
+}
+
+# =============================================================================
+# Desktop apps on RHEL 10+ (opt-in)
+# =============================================================================
+# The desktop's apps in RHEL's own GNOME session, which bootstrap leaves as
+# shipped (the user's choice: the default window manager is the most
+# stable). So no window manager, bar, key remapping, idle, lock, power,
+# sleep or console settings. No wezterm (its copr has no EL10 chroot) or
+# ghostty (Fedora only); no EasyEffects, feh or mpv in EPEL 10.
+desktop_apps_requested() {
+    category_selected desktop && desktop_apps_only
+}
+
+setup_desktop_apps() {
+    desktop_apps_requested || return 0
+    enable_epel
+    # gsettings-desktop-schemas and dbus-daemon (dbus-run-session): for
+    # setup_gnome_keyboard; GNOME has them, a minimal install may not.
+    $SUDO dnf install -y -q \
+        firefox vlc okular remmina remmina-plugins-rdp syncthing \
+        btop pavucontrol cifs-utils samba-client firewall-config \
+        gsettings-desktop-schemas dbus-daemon
+    install_alacritty
+    enable_syncthing
+    setup_gnome_keyboard
+}
+
+# GNOME's keyboard settings, the only change to its session: Bone 2 as an
+# input source and the left Alt/Ctrl swap of the other desktops.
+readonly GNOME_INPUT_SCHEMA="org.gnome.desktop.input-sources"
+
+# gsettings on the session bus. Without one (bootstrap over ssh) in a
+# private bus: its dconf service writes the same user database, read at the
+# next login.
+gnome_gsettings() {
+    if [[ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ]]; then
+        gsettings "$@"
+    else
+        dbus-run-session -- gsettings "$@"
+    fi
+}
+
+# localed's X11 layouts ("de", "us,de"); empty without localed.
+localed_layouts() {
+    have localectl || return 0
+    localectl status 2>/dev/null | sed -n 's/^ *X11 Layout: *//p'
+}
+
+# Bone 2 from ~/.config/xkb: mutter compiles it from symbols/bone2 (default
+# include paths) and GNOME lists it from rules/evdev.xml (checked in
+# almalinux:10, mutter 49.4, gnome-desktop 3 and 4). Appended after the
+# user's sources; a fresh user has none (GNOME then uses localed's layout),
+# so localed's layouts, else us, come first.
+setup_gnome_keyboard() {
+    link "$DOTFILES_DIR/xkb" "$HOME/.config/xkb"
+
+    local current merged
+    current="$(gnome_gsettings get "$GNOME_INPUT_SCHEMA" sources)"
+    merged="$(python3 - "$current" "$(localed_layouts)" <<'EOF'
+import ast, re, sys
+# An empty array prints with its type: "@a(ss) []".
+sources = ast.literal_eval(re.sub(r"^@\S+ ", "", sys.argv[1]))
+if ("xkb", "bone2") in sources:
+    sys.exit(0)
+if not sources:
+    sources = [("xkb", layout) for layout in (sys.argv[2] or "us").split(",") if layout]
+print(sources + [("xkb", "bone2")])
+EOF
+)" || die "gnome keyboard: cannot read input sources: $current"
+    if [[ -n "$merged" ]]; then
+        gnome_gsettings set "$GNOME_INPUT_SCHEMA" sources "$merged"
+    fi
+
+    current="$(gnome_gsettings get "$GNOME_INPUT_SCHEMA" xkb-options)"
+    merged="$(python3 - "$current" "$CONSOLE_XKB_OPTIONS" <<'EOF'
+import ast, re, sys
+options = ast.literal_eval(re.sub(r"^@\S+ ", "", sys.argv[1]))
+if sys.argv[2] in options:
+    sys.exit(0)
+print(options + [sys.argv[2]])
+EOF
+)" || die "gnome keyboard: cannot read xkb options: $current"
+    if [[ -n "$merged" ]]; then
+        gnome_gsettings set "$GNOME_INPUT_SCHEMA" xkb-options "$merged"
+    fi
 }
 
 # =============================================================================
@@ -3177,6 +3279,11 @@ report() {
             print_version easyeffects easyeffects_version
         fi
     fi
+    if desktop_apps_requested; then
+        print_version alacritty alacritty --version
+        print_version firefox firefox --version
+        print_version syncthing syncthing --version
+    fi
     if xorg_requested && xorg_supported; then
         print_version wmfocus wmfocus --version
         print_version xidlehook xidlehook --version
@@ -3250,6 +3357,7 @@ run_all() {
     step link link_dotfiles
     step xorg setup_xorg
     step wayland setup_wayland
+    step desktop-apps setup_desktop_apps
     category_step business zoom install_zoom
     category_step business tailscale install_tailscale
     step zshrc write_zshrc
