@@ -885,6 +885,7 @@ export PICO_SDK_PATH=$HOME/pico-sdk
 # =============================================================================
 PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 PATH="$PNPM_HOME:$PATH"
+PATH="$PNPM_HOME/bin:$PATH"
 PATH="/opt/homebrew/bin:/opt/homebrew/sbin${PATH+:$PATH}"
 # PATH="$HOMEBREW_PREFIX/opt/binutils/bin:$PATH"
 # PATH="$HOMEBREW_PREFIX/opt/coreutils/libexec/gnubin:$PATH"
