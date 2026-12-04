@@ -87,7 +87,7 @@ package.preload.wezterm = function()
     action_callback = function(f) return f end,
     color = { get_builtin_schemes = function() return schemes end },
     default_hyperlink_rules = function() return {} end,
-    font_with_fallback = function() return {} end,
+    font_with_fallback = function(list) return { fallback = list } end,
     glob = function() return {} end,
     gui = gui,
     on = function(name, f) handlers[name] = f end,
@@ -100,6 +100,17 @@ local config = dofile(config_path)
 -- wezterm's default).
 if what == "hinting" then
   io.write(tostring(config.freetype_load_flags), "|", tostring(config.freetype_interpreter_version), "\n")
+  return
+end
+
+-- "icons": "<allow_square_glyphs_to_overflow_width>|<scale of Symbols Nerd
+-- Font Mono in config.font>".
+if what == "icons" then
+  local scale = "missing"
+  for _, f in ipairs(config.font.fallback) do
+    if type(f) == "table" and f.family == "Symbols Nerd Font Mono" then scale = tostring(f.scale) end
+  end
+  io.write(tostring(config.allow_square_glyphs_to_overflow_width), "|", scale, "\n")
   return
 end
 
@@ -177,6 +188,13 @@ main() {
     expect "macOS: full hinting" "DEFAULT|35" "$(run "$mac" Dark hinting)"
     expect "Linux: wezterm's default hinting" "nil|nil" "$(run "$linux" Dark hinting)"
     expect "Windows: wezterm's default hinting" "nil|nil" "$(run "x86_64-pc-windows-msvc" Dark hinting)"
+
+    # Nerd Font icons come from wezterm's built-in Symbols Nerd Font Mono
+    # (PragmataPro has none): 1 em wide, 2 PragmataPro cells. wezterm shrinks
+    # an icon wider than 1.25 cells toward the baseline (too low); with
+    # overflow it stays 2 cells (too large, touches the text). Scale 0.6
+    # fits 1.2 cells, and wezterm moves a scaled font up.
+    expect "icons: no overflow, symbol font scaled to fit" "Never|0.6" "$(run "$linux" Dark icons)"
 
     # Copy mode, as in tmux: y copies and stays (clears the selection), Y
     # copies and leaves; Shift+b / Shift+s by word; N / R one line, ( / )

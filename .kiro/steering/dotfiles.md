@@ -92,7 +92,7 @@ Report, Main.
   `BOOTSTRAP_DOTFILES_REPO`, `BOOTSTRAP_DOTFILES_REF`.
 - Categories: `basic` always; `devtools` (lazygit, direnv, just, typst, stylua,
   rust-analyzer, lspmux, codelldb, KVM/libvirt), `desktop` (the Xorg/i3 desktop) and `desktop-wayland`
-  (sway, Fedora 43+ only: `wayland_supported`) and `business` (Zoom; the
+  (sway, Fedora 43+ only: `wayland_supported`) and `business` (Zoom, Tailscale; the
   Xorg desktop's distros, `xorg_supported`, needs no desktop category) are
   optional; both desktops
   can be installed together. `choose_categories` in `main` sets `CATEGORIES` from `BOOTSTRAP_CATEGORIES`
@@ -145,6 +145,22 @@ Report, Main.
   with apt/dnf (they resolve the dependencies), stamp `zoom`. x86_64 only:
   the aarch64 packages answer 403, so other architectures warn and skip.
   Newest version: the redirect of `https://zoom.us/client/latest/zoom_x86_64.rpm`.
+- Tailscale (`install_tailscale`, step `tailscale`, business; 2026-12-03):
+  Tailscale's own repository (`TAILSCALE_PKGS_URL`, the stable track, no
+  pin): `fedora/tailscale.repo`, `rhel/<major>/tailscale.repo` into
+  `/etc/yum.repos.d`, Debian/Ubuntu `<codename>.noarmor.gpg` and
+  `<codename>.tailscale-keyring.list` (`DISTRO_CODENAME` from os-release);
+  `install_repo_file` (cmp, `install`, restorecon) and a package install
+  only when a repository file changed or `tailscale` is missing. Enables
+  (and with systemd starts) `tailscaled`; no `tailscale up` (login is the
+  user's), no firewall change. zsh completion: `tailscale completion zsh`
+  into `/usr/local/share/zsh-completions/_tailscale` (on `.zshrc`'s fpath;
+  replaced when the output changes, so updates bring new subcommands). Not on Amazon Linux (the user's choice; the
+  category is not offered there either). The corporate network
+  DNS-sinkholes `pkgs.tailscale.com` (cert
+  `chalupa-dns-sinkhole.corp.amazon.com`), so on the dev desktop, and in
+  its containers, a business run fails at this step. Test:
+  `test/tailscale/test.sh` (stubs).
 
 New tool: choose its category first. Version constant with URL, install
 function with stamp, `step` (basic) or `category_step` in `run_all`,
@@ -612,6 +628,7 @@ New link or system file: install function, `check_link` or `cmp` check in
   `test/thinkpad-fan/test.sh`, `test/lock-pam/test.sh` (docker),
   `test/autorandr-hook/test.sh`,
   `test/input-restore/test.sh`,
+  `test/tailscale/test.sh`, `test/mosh/test.sh`,
   `test/fetch/test.sh` (`fetch_unpack` must die on a failed download: it runs
   in `$(...)`, where `set -e` does not apply),
   `test/system-sleep/power-button-wake.sh`, `test/system-sleep/vmware-suspend.sh`,

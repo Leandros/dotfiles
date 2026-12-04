@@ -361,22 +361,42 @@ if ! has_category desktop && ! has_category desktop-wayland; then
     check_absent "desktop or desktop-wayland" /usr/local/bin/alacritty
 fi
 
-# business: Zoom where the Xorg desktop is supported (x86_64 only).
+# business: Zoom (x86_64 only) and Tailscale where the Xorg desktop is
+# supported.
 if has_category business; then
     business_expected=0
     case "$os_id" in
         debian|ubuntu|fedora) business_expected=1 ;;
         rocky|almalinux|centos|rhel) [[ "$os_major" -le 9 ]] && business_expected=1 ;;
     esac
-    [[ "$(uname -m)" == x86_64 ]] || business_expected=0
-    if (( business_expected )); then
+    zoom_expected="$business_expected"
+    [[ "$(uname -m)" == x86_64 ]] || zoom_expected=0
+    if (( zoom_expected )); then
         check_version zoom "$ZOOM_VERSION" cat /usr/local/share/bootstrap/zoom
         if [[ -x /usr/bin/zoom ]]; then ok "zoom installed"; else fail "/usr/bin/zoom missing"; fi
     else
         check_absent business /usr/bin/zoom
     fi
+    if (( business_expected )); then
+        if tailscale version >/dev/null 2>&1; then ok "tailscale runs"; else fail "tailscale missing or broken"; fi
+        if [[ "$(systemctl is-enabled tailscaled.service 2>/dev/null || true)" == enabled ]]; then
+            ok "tailscaled enabled"
+        else
+            fail "tailscaled not enabled"
+        fi
+        # The script's format is Tailscale's: check only that it names the command.
+        if grep -q tailscale /usr/local/share/zsh-completions/_tailscale 2>/dev/null; then
+            ok "tailscale zsh completion"
+        else
+            fail "tailscale zsh completion missing"
+        fi
+    else
+        check_absent business /usr/bin/tailscale
+    fi
 else
     check_absent business /usr/bin/zoom
+    check_absent business /usr/bin/tailscale
+    check_absent business /usr/local/share/zsh-completions/_tailscale
 fi
 
 # What both desktops (Xorg and sway) install.

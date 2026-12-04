@@ -25,7 +25,7 @@
 #                                    when unset on a terminal, basic only otherwise.
 #                                    desktop: Xorg/i3 (Debian, Ubuntu, Fedora,
 #                                    RHEL 9); desktop-wayland: sway (Fedora 43+);
-#                                    business: Zoom (the desktop's distros)
+#                                    business: Zoom, Tailscale (the desktop's distros)
 #   BOOTSTRAP_XORG=1                 add desktop, an Xorg/i3 desktop (Debian, Ubuntu,
 #                                    Fedora, RHEL 9); the prompt still asks for the rest
 #   BOOTSTRAP_DPI_SCALE=1|1.5|1.75|2 display scale for the desktops; prompted when unset
@@ -119,6 +119,9 @@ readonly SUNSHINE_COPR="lizardbyte/stable"
 # https://support.zoom.com/hc/en/article?id=zm_kb&sysparm_article=KB0061222
 # (newest: the redirect of https://zoom.us/client/latest/zoom_x86_64.rpm)
 readonly ZOOM_VERSION="7.2.5.6661"
+# business category; Tailscale's own repositories (rolling, the newest
+# release): https://pkgs.tailscale.com/stable/
+readonly TAILSCALE_PKGS_URL="https://pkgs.tailscale.com/stable"
 # https://github.com/xremap/xremap/releases (Xorg desktop only)
 readonly XREMAP_VERSION="0.15.15"
 # https://crates.io/crates/nmrs-gui (desktops only; needs Rust 1.95+)
@@ -202,6 +205,7 @@ SUDO=""
 OS=""        # linux | macos
 DISTRO=""    # debian | ubuntu | fedora | rhel | amzn2 | amzn2023 | macos
 DISTRO_MAJOR=""  # major version number (linux only)
+DISTRO_CODENAME=""  # e.g. bookworm, jammy (Debian, Ubuntu)
 ARCH=""      # x86_64 | aarch64
 GLIBC=""     # e.g. 2.26 (linux only)
 GO_ARCH=""   # amd64 | arm64
@@ -429,6 +433,8 @@ detect_platform() {
     # shellcheck disable=SC1091
     version_id="$(. /etc/os-release && echo "${VERSION_ID:-}")"
     DISTRO_MAJOR="${version_id%%.*}"
+    # shellcheck disable=SC1091
+    DISTRO_CODENAME="$(. /etc/os-release && echo "${VERSION_CODENAME:-}")"
     case "$id" in
         debian) DISTRO="debian" ;;
         ubuntu) DISTRO="ubuntu" ;;
@@ -482,7 +488,7 @@ category_label() {
         devtools) echo "dev tools (lazygit, direnv, just, typst, rust-analyzer, lspmux, codelldb)" ;;
         desktop)  echo "desktop environment (Xorg, i3)" ;;
         desktop-wayland) echo "desktop environment (Wayland, sway)" ;;
-        business) echo "business (Zoom)" ;;
+        business) echo "business (Zoom, Tailscale)" ;;
     esac
 }
 
@@ -2560,6 +2566,78 @@ install_zoom() {
     mark_current zoom "$ZOOM_VERSION"
 }
 
+readonly TAILSCALE_YUM_REPO="/etc/yum.repos.d/tailscale.repo"
+readonly TAILSCALE_APT_LIST="/etc/apt/sources.list.d/tailscale.list"
+readonly TAILSCALE_APT_KEYRING="/usr/share/keyrings/tailscale-archive-keyring.gpg"
+# .zshrc puts the directory on fpath.
+readonly TAILSCALE_ZSH_COMPLETION="/usr/local/share/zsh-completions/_tailscale"
+
+# Download $1 and install it as the root file $2 (0644). Returns 1 when $2
+# was already current. Callers test the result, where set -e does not
+# apply: every step fails explicitly.
+install_repo_file() {
+    local url="$1" dst="$2" tmp
+    tmp="$(mktemp "$WORK_DIR/repo.XXXXXX")" || die "mktemp failed"
+    fetch "$url" "$tmp"
+    if cmp -s "$tmp" "$dst" 2>/dev/null; then
+        return 1
+    fi
+    $SUDO install -D -m 0644 "$tmp" "$dst" || die "install failed: $dst"
+    if have restorecon; then
+        $SUDO restorecon "$dst" || die "restorecon failed: $dst"
+    fi
+    return 0
+}
+
+# Tailscale from its own repository; updates come with the system's. Joining
+# a tailnet (`sudo tailscale up`) is the user's step. Not on Amazon Linux
+# (the user's choice); business is not offered there anyway.
+install_tailscale() {
+    local changed=0
+    case "$DISTRO" in
+        fedora)
+            install_repo_file "$TAILSCALE_PKGS_URL/fedora/tailscale.repo" "$TAILSCALE_YUM_REPO" && changed=1
+            ;;
+        rhel)
+            install_repo_file "$TAILSCALE_PKGS_URL/rhel/$DISTRO_MAJOR/tailscale.repo" "$TAILSCALE_YUM_REPO" && changed=1
+            ;;
+        debian|ubuntu)
+            local base="$TAILSCALE_PKGS_URL/$DISTRO/$DISTRO_CODENAME"
+            install_repo_file "$base.noarmor.gpg" "$TAILSCALE_APT_KEYRING" && changed=1
+            install_repo_file "$base.tailscale-keyring.list" "$TAILSCALE_APT_LIST" && changed=1
+            ;;
+        amzn2|amzn2023)
+            warn "tailscale: not installed on Amazon Linux, skipping"
+            return 0
+            ;;
+        *) die "tailscale: no package for $DISTRO" ;;
+    esac
+
+    if (( changed )) || ! have tailscale; then
+        case "$DISTRO" in
+            fedora|rhel)
+                $SUDO dnf install -y -q tailscale
+                ;;
+            debian|ubuntu)
+                $SUDO env DEBIAN_FRONTEND=noninteractive apt-get update -qq
+                $SUDO env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends tailscale
+                ;;
+        esac
+    fi
+
+    # From the installed version: an update brings its new subcommands.
+    local completion="$WORK_DIR/_tailscale"
+    tailscale completion zsh > "$completion" || die "tailscale completion zsh failed"
+    if ! cmp -s "$completion" "$TAILSCALE_ZSH_COMPLETION" 2>/dev/null; then
+        $SUDO install -D -m 0644 "$completion" "$TAILSCALE_ZSH_COMPLETION"
+    fi
+
+    $SUDO systemctl enable -q tailscaled.service
+    if [[ -d /run/systemd/system ]]; then
+        $SUDO systemctl start tailscaled.service
+    fi
+}
+
 # =============================================================================
 # Wayland / sway desktop (opt-in)
 # =============================================================================
@@ -3123,6 +3201,7 @@ report() {
     fi
     if category_selected business; then
         print_version zoom cat "$(stamp_path zoom)"
+        print_version tailscale bash -c 'tailscale version | sed -n 1p'
     fi
     if [[ -d "$BACKUP_DIR" ]]; then
         log "backups in $BACKUP_DIR"
@@ -3172,6 +3251,7 @@ run_all() {
     step xorg setup_xorg
     step wayland setup_wayland
     category_step business zoom install_zoom
+    category_step business tailscale install_tailscale
     step zshrc write_zshrc
     step ohmyzsh setup_ohmyzsh
     step shell set_login_shell

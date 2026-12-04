@@ -166,7 +166,7 @@ menu() {
 out="$(in_terminal " $ENTER" "DISTRO=fedora DISTRO_MAJOR=43; echo CAT=\$(prompt_categories).")"
 if [[ "$out" == *"basic is always installed"* && "$out" == *"Up/Down: move"* \
     && "$out" == *"> [ ] dev tools"* && "$out" == *"  [ ] desktop environment (Xorg, i3)"* \
-    && "$out" == *"  [ ] desktop environment (Wayland, sway)"* && "$out" == *"  [ ] business (Zoom)"* ]]; then
+    && "$out" == *"  [ ] desktop environment (Wayland, sway)"* && "$out" == *"  [ ] business (Zoom, Tailscale)"* ]]; then
     ok "menu lists the categories, cursor on the first"
 else
     fail "menu list: $out"
