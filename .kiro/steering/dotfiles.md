@@ -610,6 +610,31 @@ New link or system file: install function, `check_link` or `cmp` check in
   `cha.btime` is nil, so `sort btime` (the config's default) ordered
   nothing and `linemode btime` was empty. Stamp `<version>+<target>`.
   verify.sh checks the build with `ldd`.
+- Man pages and zsh completions (2026-12-04): helpers `install_man`
+  (section from the name, into `$MAN_DIR` = `$PREFIX/share/man`, which man
+  finds next to `$PREFIX/bin`), `install_man_from DIR PATTERN`,
+  `install_zsh_compl NAME FILE` (into `$ZSH_COMPLETION_DIR` =
+  `$PREFIX/share/zsh-completions`, on `.zshrc`'s fpath; cmp first),
+  `gen_zsh_compl NAME CMD...` (a command's output, every run: follows the
+  installed version), `archive_file DIR NAME` (assign its result: set -e
+  does not apply to an argument). No `install -D`: macOS's install has no
+  -D. From the release archive: zoxide (pages, `_zoxide`), yazi (`_yazi`,
+  `_ya`), fd, ripgrep, bat (`bat.zsh` as `_bat`), just (`just.1`). Generated:
+  uv, uvx, dua, typst, tree-sitter, mise, rustup, cargo (rustup's `_cargo`
+  sources the toolchain's through `rustc`). just's completion is dynamic
+  (`JUST_COMPLETE=zsh just`: defines a completer, then `compdef`); from
+  fpath its first call only registered, so the first Tab completed nothing
+  (checked with zpty); `write_just_compl` appends a call of the
+  completer. Test: `test/just-completion/test.sh` (zpty; just's own script
+  as the red case). fzf's page
+  from the source at the tag (`fzf --man` prints it formatted), direnv's
+  from its source archive, eza's from the release's `man-` and
+  `completions-` archives (own stamp `eza-docs`: no rebuild). nvim and node
+  pages stay in `$NVIM_HOME`/`$NODE_HOME` (man does not look there): links
+  in `$MAN_DIR/man1`. Archive tools whose stamp is current but lack the
+  completion or page download once more. None for: lazygit, stylua, lspmux,
+  tmux-fastcopy, tmux-flash, cliphist and the cargo desktop tools. verify.sh
+  `check_docs`: the files, and compinit maps each command.
 - gh (`install_gh`, step `gh`, devtools; 2026-12-04): the release archive
   (`GH_VERSION`; static Go binary, also AL2; `macOS_arm64.zip` on macOS),
   its man pages into `$PREFIX/share/man/man1` (`gh.1` and `gh-*.1` of the

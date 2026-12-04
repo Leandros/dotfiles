@@ -105,6 +105,33 @@ check_version node    "v$node_want" node --version
 check_version python  "Python $PYTHON_VERSION" "/usr/local/bin/python$PYTHON_VERSION" --version
 check_version nnn     "$NNN_VERSION" nnn -V
 
+# Man pages and zsh completions of the tools above, in /usr/local (on
+# .zshrc's fpath; man finds /usr/local/share/man next to /usr/local/bin).
+# compinit must map each command, so the files are completions zsh reads.
+check_docs() {
+    local category="$1" pages="$2" completions="$3" page name mapped
+    for page in $pages; do
+        if [[ -e "/usr/local/share/man/man${page##*.}/$page" ]]; then
+            ok "$category man page $page"
+        else
+            fail "$category man page $page missing"
+        fi
+    done
+    # shellcheck disable=SC2016,SC2086 # zsh code; $completions: names to split
+    mapped="$(zsh -fc 'fpath=(/usr/local/share/zsh-completions $fpath)
+        autoload -Uz compinit && compinit -u -d "$(mktemp)"
+        for name; do print -r -- "$name=${_comps[$name]:-none}"; done' zsh $completions)"
+    for name in $completions; do
+        if [[ -f "/usr/local/share/zsh-completions/_$name" && "$mapped" == *"$name=_"* ]]; then
+            ok "$category zsh completion $name"
+        else
+            fail "$category zsh completion $name: $(grep "^$name=" <<< "$mapped")"
+        fi
+    done
+}
+check_docs basic "nvim.1 fzf.1 zoxide.1 zoxide-query.1 fd.1 rg.1 bat.1 eza.1 eza_colors.5 node.1" \
+    "zoxide yazi ya uv uvx fd dua rg bat mise tree-sitter eza rustup cargo"
+
 check_version pynvim  "$PYNVIM_VERSION" \
     "$HOME/.local/share/nvim/python3-venv/bin/python" -c 'import importlib.metadata as m; print(m.version("pynvim"))'
 check_version node-neovim "neovim@$NODE_NEOVIM_VERSION" npm ls -g --prefix /usr/local neovim --depth=0 --parseable --long
@@ -230,6 +257,7 @@ check_devtools() {
         fail "gh man pages missing"
     fi
     check_version direnv  "$DIRENV_VERSION" direnv version
+    check_docs devtools "direnv.1 direnv-stdlib.1 direnv.toml.1 just.1" "just typst"
     check_version just    "just $JUST_VERSION" just --version
     check_version typst   "typst $TYPST_VERSION" typst --version
     check_version stylua  "stylua $STYLUA_VERSION" stylua --version

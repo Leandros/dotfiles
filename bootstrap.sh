@@ -301,6 +301,62 @@ install_bin_from() {
     install_bin "$src" "$name"
 }
 
+# Man pages and zsh completions of the tools in /usr/local: man finds
+# $PREFIX/share/man next to $PREFIX/bin, .zshrc puts the completion
+# directory on fpath.
+readonly MAN_DIR="$PREFIX/share/man"
+readonly ZSH_COMPLETION_DIR="$PREFIX/share/zsh-completions"
+
+# Print the one file named $2 in the unpacked tree $1. Callers assign the
+# result: set -e applies to an assignment, not to an argument.
+archive_file() {
+    local f
+    f="$(find "$1" -type f -name "$2" | head -n 1)"
+    [[ -n "$f" ]] || die "$2 not found in archive"
+    echo "$f"
+}
+
+# Install man pages into the section their name ends with (eza_colors.5).
+# No `install -D`: macOS's install has no -D.
+install_man() {
+    local page base dir
+    for page in "$@"; do
+        base="$(basename "$page")"
+        dir="$MAN_DIR/man${base##*.}"
+        $SUDO install -d "$dir"
+        $SUDO install -m 0644 "$page" "$dir/$base"
+    done
+}
+
+# Install every man page named $2 (a pattern) in the unpacked tree $1.
+install_man_from() {
+    local page
+    while IFS= read -r page; do
+        install_man "$page"
+    done < <(find "$1" -type f -name "$2")
+}
+
+# Install file $2 as the zsh completion of command $1.
+install_zsh_compl() {
+    local dst="$ZSH_COMPLETION_DIR/_$1"
+    cmp -s "$2" "$dst" 2>/dev/null && return
+    $SUDO install -d "$ZSH_COMPLETION_DIR"
+    $SUDO install -m 0644 "$2" "$dst"
+}
+
+# Install the output of command $2... as the zsh completion of command $1.
+# Generated on every run, so it follows the installed version.
+gen_zsh_compl() {
+    local name="$1" out="$WORK_DIR/_$1"
+    shift
+    "$@" > "$out" || die "zsh completion of $name: $* failed"
+    install_zsh_compl "$name" "$out"
+}
+
+have_zsh_compl() {
+    [[ -f "$ZSH_COMPLETION_DIR/_$1" ]]
+}
+
 stamp_path() { echo "$STAMP_DIR/$1"; }
 
 is_current() {
@@ -891,16 +947,19 @@ readonly NVIM_HOME="$PREFIX/lib/nvim"
 readonly NVIM_TARBALL_MIN_GLIBC="2.34"
 
 install_nvim() {
-    is_current nvim "$NVIM_VERSION" "$PREFIX/bin/nvim" && return
+    if ! is_current nvim "$NVIM_VERSION" "$PREFIX/bin/nvim"; then
+        if [[ "$OS" == "linux" ]] && ! version_ge "$GLIBC" "$NVIM_TARBALL_MIN_GLIBC"; then
+            build_nvim
+        else
+            unpack_nvim
+        fi
 
-    if [[ "$OS" == "linux" ]] && ! version_ge "$GLIBC" "$NVIM_TARBALL_MIN_GLIBC"; then
-        build_nvim
-    else
-        unpack_nvim
+        $SUDO ln -sfn "$NVIM_HOME/bin/nvim" "$PREFIX/bin/nvim"
+        mark_current nvim "$NVIM_VERSION"
     fi
-
-    $SUDO ln -sfn "$NVIM_HOME/bin/nvim" "$PREFIX/bin/nvim"
-    mark_current nvim "$NVIM_VERSION"
+    # man looks next to PATH's directories, not in $NVIM_HOME.
+    $SUDO install -d "$MAN_DIR/man1"
+    $SUDO ln -sfn "$NVIM_HOME/share/man/man1/nvim.1" "$MAN_DIR/man1/nvim.1"
 }
 
 unpack_nvim() {
@@ -940,22 +999,29 @@ build_nvim() {
 # Binary releases
 # =============================================================================
 install_fzf() {
-    is_current fzf "$FZF_VERSION" "$PREFIX/bin/fzf" && return
+    is_current fzf "$FZF_VERSION" "$PREFIX/bin/fzf" && [[ -f "$MAN_DIR/man1/fzf.1" ]] && return
     local os="linux"
     [[ "$OS" == "macos" ]] && os="darwin"
     local dir
     dir="$(fetch_unpack "$GITHUB/junegunn/fzf/releases/download/v$FZF_VERSION/fzf-$FZF_VERSION-${os}_$GO_ARCH.tar.gz")"
     install_bin_from "$dir" fzf
+    # The release has the binary only; `fzf --man` prints the page formatted.
+    fetch "https://raw.githubusercontent.com/junegunn/fzf/v$FZF_VERSION/man/man1/fzf.1" "$WORK_DIR/fzf.1"
+    install_man "$WORK_DIR/fzf.1"
     mark_current fzf "$FZF_VERSION"
 }
 
 install_zoxide() {
-    is_current zoxide "$ZOXIDE_VERSION" "$PREFIX/bin/zoxide" && return
+    is_current zoxide "$ZOXIDE_VERSION" "$PREFIX/bin/zoxide" && have_zsh_compl zoxide && return
     local target="$RUST_TARGET_LINUX_MUSL"
     [[ "$OS" == "macos" ]] && target="$RUST_TARGET_DARWIN"
     local dir
     dir="$(fetch_unpack "$GITHUB/ajeetdsouza/zoxide/releases/download/v$ZOXIDE_VERSION/zoxide-$ZOXIDE_VERSION-$target.tar.gz")"
     install_bin_from "$dir" zoxide
+    install_man_from "$dir" 'zoxide*.1'
+    local compl
+    compl="$(archive_file "$dir" _zoxide)"
+    install_zsh_compl zoxide "$compl"
     mark_current zoxide "$ZOXIDE_VERSION"
 }
 
@@ -972,11 +1038,16 @@ install_yazi() {
         target="$ARCH-unknown-linux-gnu"
     fi
     # The target is in the stamp: machines with the musl build switch once.
-    is_current yazi "$YAZI_VERSION+$target" "$PREFIX/bin/yazi" && return
+    is_current yazi "$YAZI_VERSION+$target" "$PREFIX/bin/yazi" && have_zsh_compl yazi && return
     local dir
     dir="$(fetch_unpack "$GITHUB/sxyazi/yazi/releases/download/v$YAZI_VERSION/yazi-$target.zip")"
     install_bin_from "$dir" yazi
     install_bin_from "$dir" ya
+    local name compl
+    for name in yazi ya; do
+        compl="$(archive_file "$dir" "_$name")"
+        install_zsh_compl "$name" "$compl"
+    done
     mark_current yazi "$YAZI_VERSION+$target"
 }
 
@@ -995,14 +1066,12 @@ install_lazygit() {
     mark_current lazygit "$LAZYGIT_VERSION"
 }
 
-# .zshrc puts the directory on fpath.
-readonly GH_ZSH_COMPLETION="$PREFIX/share/zsh-completions/_gh"
-readonly GH_MAN_DIR="$PREFIX/share/man/man1"
+readonly GH_MAN_DIR="$MAN_DIR/man1"
 
 # GitHub CLI: the release's static Go binary (also AL2), its man pages and
 # its zsh completion.
 install_gh() {
-    if is_current gh "$GH_VERSION" "$PREFIX/bin/gh" && [[ -f "$GH_ZSH_COMPLETION" ]]; then
+    if is_current gh "$GH_VERSION" "$PREFIX/bin/gh" && have_zsh_compl gh; then
         return
     fi
     local asset="linux_amd64.tar.gz"
@@ -1023,59 +1092,79 @@ install_gh() {
     $SUDO install -m 0644 "$root"/share/man/man1/*.1 "$GH_MAN_DIR/"
 
     "$PREFIX/bin/gh" completion -s zsh > "$WORK_DIR/_gh" || die "gh completion -s zsh failed"
-    $SUDO install -D -m 0644 "$WORK_DIR/_gh" "$GH_ZSH_COMPLETION"
+    install_zsh_compl gh "$WORK_DIR/_gh"
     mark_current gh "$GH_VERSION"
 }
 
 install_uv() {
-    is_current uv "$UV_VERSION" "$PREFIX/bin/uv" && return
-    local target="$RUST_TARGET_LINUX_MUSL"
-    [[ "$OS" == "macos" ]] && target="$RUST_TARGET_DARWIN"
-    local dir
-    dir="$(fetch_unpack "$GITHUB/astral-sh/uv/releases/download/$UV_VERSION/uv-$target.tar.gz")"
-    install_bin_from "$dir" uv
-    install_bin_from "$dir" uvx
-    mark_current uv "$UV_VERSION"
+    if ! is_current uv "$UV_VERSION" "$PREFIX/bin/uv"; then
+        local target="$RUST_TARGET_LINUX_MUSL"
+        [[ "$OS" == "macos" ]] && target="$RUST_TARGET_DARWIN"
+        local dir
+        dir="$(fetch_unpack "$GITHUB/astral-sh/uv/releases/download/$UV_VERSION/uv-$target.tar.gz")"
+        install_bin_from "$dir" uv
+        install_bin_from "$dir" uvx
+        mark_current uv "$UV_VERSION"
+    fi
+    gen_zsh_compl uv "$PREFIX/bin/uv" generate-shell-completion zsh
+    gen_zsh_compl uvx "$PREFIX/bin/uvx" --generate-shell-completion zsh
 }
 
 install_fd() {
-    is_current fd "$FD_VERSION" "$PREFIX/bin/fd" && return
+    is_current fd "$FD_VERSION" "$PREFIX/bin/fd" && have_zsh_compl fd && return
     local target="$RUST_TARGET_LINUX_MUSL"
     [[ "$OS" == "macos" ]] && target="$RUST_TARGET_DARWIN"
     local dir
     dir="$(fetch_unpack "$GITHUB/sharkdp/fd/releases/download/v$FD_VERSION/fd-v$FD_VERSION-$target.tar.gz")"
     install_bin_from "$dir" fd
+    local page compl
+    page="$(archive_file "$dir" fd.1)"
+    compl="$(archive_file "$dir" _fd)"
+    install_man "$page"
+    install_zsh_compl fd "$compl"
     mark_current fd "$FD_VERSION"
 }
 
 # Interactive disk usage (`dua i`), like WinDirStat in a terminal.
 install_dua() {
-    is_current dua "$DUA_VERSION" "$PREFIX/bin/dua" && return
-    local target="$RUST_TARGET_LINUX_MUSL"
-    [[ "$OS" == "macos" ]] && target="$RUST_TARGET_DARWIN"
-    local dir
-    dir="$(fetch_unpack "$GITHUB/Byron/dua-cli/releases/download/v$DUA_VERSION/dua-v$DUA_VERSION-$target.tar.gz")"
-    install_bin_from "$dir" dua
-    mark_current dua "$DUA_VERSION"
+    if ! is_current dua "$DUA_VERSION" "$PREFIX/bin/dua"; then
+        local target="$RUST_TARGET_LINUX_MUSL"
+        [[ "$OS" == "macos" ]] && target="$RUST_TARGET_DARWIN"
+        local dir
+        dir="$(fetch_unpack "$GITHUB/Byron/dua-cli/releases/download/v$DUA_VERSION/dua-v$DUA_VERSION-$target.tar.gz")"
+        install_bin_from "$dir" dua
+        mark_current dua "$DUA_VERSION"
+    fi
+    gen_zsh_compl dua "$PREFIX/bin/dua" completions zsh
 }
 
 install_ripgrep() {
-    is_current ripgrep "$RIPGREP_VERSION" "$PREFIX/bin/rg" && return
+    is_current ripgrep "$RIPGREP_VERSION" "$PREFIX/bin/rg" && have_zsh_compl rg && return
     local target="$RUST_TARGET_LINUX_MUSL"
     [[ "$OS" == "macos" ]] && target="$RUST_TARGET_DARWIN"
     local dir
     dir="$(fetch_unpack "$GITHUB/BurntSushi/ripgrep/releases/download/$RIPGREP_VERSION/ripgrep-$RIPGREP_VERSION-$target.tar.gz")"
     install_bin_from "$dir" rg
+    local page compl
+    page="$(archive_file "$dir" rg.1)"
+    compl="$(archive_file "$dir" _rg)"
+    install_man "$page"
+    install_zsh_compl rg "$compl"
     mark_current ripgrep "$RIPGREP_VERSION"
 }
 
 install_bat() {
-    is_current bat "$BAT_VERSION" "$PREFIX/bin/bat" && return
+    is_current bat "$BAT_VERSION" "$PREFIX/bin/bat" && have_zsh_compl bat && return
     local target="$RUST_TARGET_LINUX_MUSL"
     [[ "$OS" == "macos" ]] && target="$RUST_TARGET_DARWIN"
     local dir
     dir="$(fetch_unpack "$GITHUB/sharkdp/bat/releases/download/v$BAT_VERSION/bat-v$BAT_VERSION-$target.tar.gz")"
     install_bin_from "$dir" bat
+    local page compl
+    page="$(archive_file "$dir" bat.1)"
+    compl="$(archive_file "$dir" bat.zsh)"
+    install_man "$page"
+    install_zsh_compl bat "$compl"
     mark_current bat "$BAT_VERSION"
 }
 
@@ -1093,6 +1182,7 @@ install_mise() {
         install_bin "$WORK_DIR/mise" mise
         mark_current mise "$MISE_VERSION"
     fi
+    gen_zsh_compl mise "$PREFIX/bin/mise" completion zsh
 
     # .zshrc activates mise only from this path.
     mkdir -p "$HOME/.local/bin"
@@ -1100,22 +1190,40 @@ install_mise() {
 }
 
 install_direnv() {
-    is_current direnv "$DIRENV_VERSION" "$PREFIX/bin/direnv" && return
+    is_current direnv "$DIRENV_VERSION" "$PREFIX/bin/direnv" && [[ -f "$MAN_DIR/man1/direnv.1" ]] && return
     local os="linux"
     [[ "$OS" == "macos" ]] && os="darwin"
     fetch "$GITHUB/direnv/direnv/releases/download/v$DIRENV_VERSION/direnv.$os-$GO_ARCH" "$WORK_DIR/direnv"
     install_bin "$WORK_DIR/direnv" direnv
+    # The man pages are in the source only.
+    local src
+    src="$(fetch_unpack "$GITHUB/direnv/direnv/archive/refs/tags/v$DIRENV_VERSION.tar.gz")"
+    install_man_from "$src" 'direnv*.1'
     mark_current direnv "$DIRENV_VERSION"
 }
 
 install_just() {
-    is_current just "$JUST_VERSION" "$PREFIX/bin/just" && return
+    is_current just "$JUST_VERSION" "$PREFIX/bin/just" && have_zsh_compl just && return
     local target="$RUST_TARGET_LINUX_MUSL"
     [[ "$OS" == "macos" ]] && target="$RUST_TARGET_DARWIN"
     local dir
     dir="$(fetch_unpack "$GITHUB/casey/just/releases/download/$JUST_VERSION/just-$JUST_VERSION-$target.tar.gz")"
     install_bin_from "$dir" just
+    local page
+    page="$(archive_file "$dir" just.1)"
+    install_man "$page"
+    write_just_compl "$PREFIX/bin/just" "$WORK_DIR/_just"
+    install_zsh_compl just "$WORK_DIR/_just"
     mark_current just "$JUST_VERSION"
+}
+
+# Write the zsh completion of just ($1) to $2. It is dynamic: the script
+# defines a completer and registers it with compdef. Run from fpath, its
+# first call only registered, so the first Tab completed nothing; the last
+# line runs the completer.
+write_just_compl() {
+    JUST_COMPLETE=zsh "$1" > "$2" || die "just: zsh completion failed"
+    printf '\n_clap_dynamic_completer_just "$@"\n' >> "$2"
 }
 
 # Lua formatter for .vim.init.lua (.stylua.toml). Linux: the static musl
@@ -1131,13 +1239,15 @@ install_stylua() {
 }
 
 install_typst() {
-    is_current typst "$TYPST_VERSION" "$PREFIX/bin/typst" && return
-    local target="$RUST_TARGET_LINUX_MUSL"
-    [[ "$OS" == "macos" ]] && target="$RUST_TARGET_DARWIN"
-    local dir
-    dir="$(fetch_unpack "$GITHUB/typst/typst/releases/download/v$TYPST_VERSION/typst-$target.tar.xz")"
-    install_bin_from "$dir" typst
-    mark_current typst "$TYPST_VERSION"
+    if ! is_current typst "$TYPST_VERSION" "$PREFIX/bin/typst"; then
+        local target="$RUST_TARGET_LINUX_MUSL"
+        [[ "$OS" == "macos" ]] && target="$RUST_TARGET_DARWIN"
+        local dir
+        dir="$(fetch_unpack "$GITHUB/typst/typst/releases/download/v$TYPST_VERSION/typst-$target.tar.xz")"
+        install_bin_from "$dir" typst
+        mark_current typst "$TYPST_VERSION"
+    fi
+    gen_zsh_compl typst "$PREFIX/bin/typst" completions zsh
 }
 
 # =============================================================================
@@ -1154,11 +1264,13 @@ install_rust() {
         fetch https://sh.rustup.rs "$WORK_DIR/rustup-init.sh"
         quiet sh "$WORK_DIR/rustup-init.sh" -y -q --no-modify-path \
             --profile minimal --default-toolchain "$RUST_TOOLCHAIN"
-        return
+    else
+        quiet "$rustup" toolchain install --profile minimal "$RUST_TOOLCHAIN"
+        quiet "$rustup" default "$RUST_TOOLCHAIN"
     fi
-
-    quiet "$rustup" toolchain install --profile minimal "$RUST_TOOLCHAIN"
-    quiet "$rustup" default "$RUST_TOOLCHAIN"
+    # cargo's loads the toolchain's own _cargo through rustc.
+    gen_zsh_compl rustup "$rustup" completions zsh rustup
+    gen_zsh_compl cargo "$rustup" completions zsh cargo
 }
 
 # rust-analyzer for nvim, also through lspmux; it reads the std sources from
@@ -1172,24 +1284,36 @@ install_rust_analyzer() {
 
 # nvim-treesitter (main) needs the CLI to build parsers.
 install_tree_sitter() {
-    is_current tree-sitter "$TREE_SITTER_VERSION" "$PREFIX/bin/tree-sitter" && return
-
-    export CARGO_HOME="$CARGO_HOME_DIR" RUSTUP_HOME="$RUSTUP_HOME_DIR"
-    quiet "$CARGO_HOME_DIR/bin/cargo" "+$RUST_TOOLCHAIN" install -q --locked \
-        --root "$WORK_DIR/tree-sitter" "tree-sitter-cli@$TREE_SITTER_VERSION"
-    install_bin "$WORK_DIR/tree-sitter/bin/tree-sitter" tree-sitter
-    mark_current tree-sitter "$TREE_SITTER_VERSION"
+    if ! is_current tree-sitter "$TREE_SITTER_VERSION" "$PREFIX/bin/tree-sitter"; then
+        export CARGO_HOME="$CARGO_HOME_DIR" RUSTUP_HOME="$RUSTUP_HOME_DIR"
+        quiet "$CARGO_HOME_DIR/bin/cargo" "+$RUST_TOOLCHAIN" install -q --locked \
+            --root "$WORK_DIR/tree-sitter" "tree-sitter-cli@$TREE_SITTER_VERSION"
+        install_bin "$WORK_DIR/tree-sitter/bin/tree-sitter" tree-sitter
+        mark_current tree-sitter "$TREE_SITTER_VERSION"
+    fi
+    gen_zsh_compl tree-sitter "$PREFIX/bin/tree-sitter" complete --shell zsh
 }
 
 # ls replacement; .zshrc aliases ls and l to it when it is installed.
 install_eza() {
-    is_current eza "$EZA_VERSION" "$PREFIX/bin/eza" && return
+    if ! is_current eza "$EZA_VERSION" "$PREFIX/bin/eza"; then
+        export CARGO_HOME="$CARGO_HOME_DIR" RUSTUP_HOME="$RUSTUP_HOME_DIR"
+        quiet "$CARGO_HOME_DIR/bin/cargo" "+$RUST_TOOLCHAIN" install -q --locked \
+            --root "$WORK_DIR/eza" "eza@$EZA_VERSION"
+        install_bin "$WORK_DIR/eza/bin/eza" eza
+        mark_current eza "$EZA_VERSION"
+    fi
 
-    export CARGO_HOME="$CARGO_HOME_DIR" RUSTUP_HOME="$RUSTUP_HOME_DIR"
-    quiet "$CARGO_HOME_DIR/bin/cargo" "+$RUST_TOOLCHAIN" install -q --locked \
-        --root "$WORK_DIR/eza" "eza@$EZA_VERSION"
-    install_bin "$WORK_DIR/eza/bin/eza" eza
-    mark_current eza "$EZA_VERSION"
+    # Separate release archives (the crate has only their sources: the
+    # pages need pandoc). Their own stamp: no rebuild for them.
+    [[ "$(cat "$(stamp_path eza-docs)" 2>/dev/null)" == "$EZA_VERSION" ]] && have_zsh_compl eza && return
+    local base="$GITHUB/eza-community/eza/releases/download/v$EZA_VERSION" dir compl
+    dir="$(fetch_unpack "$base/man-$EZA_VERSION.tar.gz")"
+    install_man_from "$dir" 'eza*.[1-9]'
+    dir="$(fetch_unpack "$base/completions-$EZA_VERSION.tar.gz")"
+    compl="$(archive_file "$dir" _eza)"
+    install_zsh_compl eza "$compl"
+    mark_current eza-docs "$EZA_VERSION"
 }
 
 # lspmux shares one language server per workspace between all editors. It has
@@ -1310,6 +1434,9 @@ install_node() {
         done
         mark_current node "$version"
     fi
+    # man looks next to PATH's directories, not in $NODE_HOME.
+    $SUDO install -d "$MAN_DIR/man1"
+    $SUDO ln -sfn "$NODE_HOME/share/man/man1/node.1" "$MAN_DIR/man1/node.1"
 
     is_current node-neovim "$NODE_NEOVIM_VERSION" "$PREFIX/bin/neovim-node-host" && return
     quiet run_root_env npm_config_update_notifier=false \
