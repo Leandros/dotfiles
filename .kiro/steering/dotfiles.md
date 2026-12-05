@@ -41,7 +41,7 @@ Read before changes to `bootstrap.sh`, its tests, or any tool config. The
 | `.zshrc` | `~/.zshrc`, rendered copy (`##NEWHOME##`, `##NEWUSER##`) |
 | `.Xresources` | `~/.Xresources`, rendered copy (`##XFT_DPI##`) |
 | `.wezterm.lua`, `.xinitrc`, `.xprofile`, `.xsession`, `.Xmodmap`, `.config/{i3,i3status,xremap,picom,eww}`, `.config/autorandr/postswitch` (the file only: profiles are per machine), `.config/systemd/user/i3-session.target` | `$HOME`, links, Xorg only |
-| `bin/{kb,i3status-kb,pwr,theme,flightmode,touchpad,charge,caffeinate,fan,smb,input-restore,bar,pkill-display,term,xrdp-keys,syncthing-status,screenshot,ws-pick,dropdown,idle-timeout}` | `~/bin`, links, Xorg only |
+| `bin/{kb,i3status-kb,pwr,theme,flightmode,touchpad,charge,caffeinate,fan,smb,input-restore,bar,pkill-display,term,xrdp-keys,syncthing-status,screenshot,ws-pick,dropdown,scratchpad,idle-timeout}` | `~/bin`, links, Xorg only |
 | `bin/fzf-cache` | `~/bin`, link, always |
 | `.lesskey` | `~/.lesskey`, link, always (`install_lesskey` in `link_dotfiles`); less < 582 also gets `~/.less` compiled by `lesskey` |
 | `bin/{pbcopy,pbpaste}` | `~/bin`, links, Linux (macOS has its own) |
@@ -702,7 +702,7 @@ New link or system file: install function, `check_link` or `cmp` check in
   `test/xwayland-satellite-patch/test.sh` (docker, network),
   `test/vmware-ungrab/test.sh` (docker for the X part),
   `test/thinkpad-fan/test.sh`, `test/lock-pam/test.sh` (docker),
-  `test/autorandr-hook/test.sh`, `test/dropdown/test.sh`,
+  `test/autorandr-hook/test.sh`, `test/dropdown/test.sh`, `test/scratchpad/test.sh`,
   `test/input-restore/test.sh`,
   `test/tailscale/test.sh`, `test/mosh/test.sh`, `test/gnome-keyboard/test.sh`,
   `test/fetch/test.sh` (`fetch_unpack` must die on a failed download: it runs
@@ -1146,7 +1146,17 @@ New link or system file: install function, `check_link` or `cmp` check in
   creating it: "3" is a workspace named 3, not "3: web");
   the eww bar's workspace click is `ws-pick --go '${ws.name}'` (a
   workspace without a number has num -1); `$mod+z` fullscreen;
-  `$mod+k` / `$mod+Shift+k` scratchpad show (`dropdown --scratchpad`: scratchpad show without the dropdown, which the plain command cycled to, 2026-12-05) / move; `bindcode $mod+49`
+  `$mod+Shift+k` move to the scratchpad; `$mod+k` `bin/scratchpad toggle`
+  (2026-12-05, the user's design): one scratchpad window at a time, the
+  last shown (state `$XDG_RUNTIME_DIR/scratchpad-<display>`), and the
+  mode `scratchpad`: `$mod+b`/`$mod+s` show the previous/next by con id
+  and hide the shown one (show first: hiding first focused a tiled
+  window), `$mod+k` hides and leaves, `$mod+Return` leaves. No Escape
+  binding (the user: the windows need it; unbound keys reach the window).
+  `scratchpad watch` (started by toggle, one per session by flock, ends
+  with the mode) leaves the mode on focus of another window or workspace.
+  The dropdown is never one of them (plain `scratchpad show` cycled to
+  it); test `test/scratchpad/test.sh`; `bindcode $mod+49`
   (the key left of 1, any layout) `bin/dropdown` (2026-12-04): one
   quake-style Alacritty (`--class dropdown`: sway app_id, X class) for
   all workspaces, in the scratchpad; a `for_window` rule floats it at the

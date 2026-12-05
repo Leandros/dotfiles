@@ -1,0 +1,117 @@
+#!/usr/bin/env bash
+#
+# scratchpad - one scratchpad window at a time, cycled in a mode (i3 and
+# sway).
+#
+# toggle ($mod+k): shows the window shown last (else the first), also one
+# on another workspace, and enters the mode "scratchpad"; with one shown
+# on this workspace, hides it and leaves the mode. In the mode, next and
+# prev ($mod+s, $mod+b) show the next window by container id and hide the
+# shown one, $mod+Return leaves the mode (the window stays), and keys
+# without $mod reach the window (Escape too: no Escape binding). The
+# dropdown terminal (bin/dropdown) also lives in the scratchpad and is
+# never one of these windows.
+#
+# watch: started by toggle when it enters the mode; leaves the mode when
+# the focus goes to another window or workspace (a click elsewhere), and
+# ends with the mode.
+#
+# Usage: scratchpad toggle|next|prev|watch
+#
+set -euo pipefail
+
+readonly WM_MSG="$HOME/bin/wm-msg"
+readonly DROPDOWN="dropdown"
+readonly MODE="scratchpad"
+# The window shown last, per session.
+readonly STATE="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/scratchpad-${WAYLAND_DISPLAY:-${DISPLAY:-}}"
+
+# A scratchpad window that is not the dropdown: sway's floating_con is the
+# window, i3's floating_con holds the window's con.
+# shellcheck disable=SC2016 # jq code
+readonly JQ_WINDOW='def window: (.scratchpad_state? // "none") != "none"
+    and (any(.. | objects; .app_id? == $dropdown or .window_properties?.class? == $dropdown) | not);'
+
+# Prints "show ID", "hide ID" or "cycle SHOWN ID" for ACTION, nothing
+# when there is nothing to do. IDs are the windows' cons (i3: the leaf).
+plan() {
+    local action="$1" last=""
+    [[ -f "$STATE" ]] && last="$(cat "$STATE")"
+    "$WM_MSG" -t get_tree | jq -r --arg dropdown "$DROPDOWN" --arg action "$action" --arg last "$last" "$JQ_WINDOW"'
+        def leaf: first(.. | objects | select((.nodes | length) == 0)).id;
+        [.. | objects | select(.type? == "workspace")
+            | {here: any(.. | objects; .focused? == true),
+               wins: [.. | objects | select(window)
+                   | {id: leaf, focused: any(.. | objects; .focused? == true)}]}]
+        | (map(select(.here)) | first // {wins: []}) as $here
+        | ([.[].wins[].id] | sort) as $ids
+        | (($here.wins | map(select(.focused)) | first) // $here.wins[0]) as $shown
+        | (if ($ids | index($last | tonumber? // -1)) then ($last | tonumber) else $ids[0] end) as $pick
+        | if $shown == null then (if $pick then "show \($pick)" else empty end)
+          elif $action == "toggle" then "hide \($shown.id)"
+          else ($ids | index($shown.id)) as $i
+              | $ids[($i + (if $action == "next" then 1 else -1 end) + ($ids | length)) % ($ids | length)] as $next
+              | if $next == $shown.id then empty else "cycle \($shown.id) \($next)" end
+          end'
+}
+
+remember() { printf '%s\n' "$1" > "$STATE"; }
+
+start_watch() {
+    if [[ -n "${SCRATCHPAD_WATCH:-}" ]]; then
+        eval "$SCRATCHPAD_WATCH"
+        return
+    fi
+    setsid -f "$0" watch > /dev/null 2>&1
+}
+
+act() {
+    local -a p
+    read -r -a p <<< "$(plan "$1")"
+    case "${p[0]:-}" in
+        show)
+            "$WM_MSG" -q "[con_id=${p[1]}] scratchpad show; mode \"$MODE\""
+            remember "${p[1]}"
+            start_watch
+            ;;
+        hide)
+            "$WM_MSG" -q "[con_id=${p[1]}] move scratchpad; mode default"
+            ;;
+        # Show first: hiding the focused window first would focus a tiled
+        # one, and the watcher would leave the mode.
+        cycle)
+            "$WM_MSG" -q "[con_id=${p[2]}] scratchpad show; [con_id=${p[1]}] move scratchpad"
+            remember "${p[2]}"
+            ;;
+    esac
+}
+
+# One watcher per session (flock). toggle starts it with setsid, so it
+# leads its process group: at the end it stops the group, else the
+# subscriber, and the subshell around it that holds the lock, stayed until
+# the next focus event, and the next toggle got no watcher.
+watch() {
+    exec 9> "$STATE.watch"
+    flock -n 9 || return 0
+    local event
+    while read -r event; do
+        case "$event" in
+            leave) "$WM_MSG" -q "mode default"; break ;;
+            end) break ;;
+        esac
+    done < <("$WM_MSG" -t subscribe -m '["window","workspace","mode"]' \
+        | jq -r --unbuffered --arg dropdown "$DROPDOWN" --arg mode "$MODE" "$JQ_WINDOW"'
+            if has("pango_markup") then (if .change == $mode then empty else "end" end)
+            elif .change != "focus" then empty
+            elif has("container") then (if (.container | window) then empty else "leave" end)
+            else "leave" end')
+    if [[ "$(ps -o pgid= -p "$$" | tr -d ' ')" == "$$" ]]; then
+        kill -- "-$$"
+    fi
+}
+
+case "${1:-}" in
+    toggle|next|prev) act "$1" ;;
+    watch) watch ;;
+    *) echo "usage: scratchpad toggle|next|prev|watch" >&2; exit 2 ;;
+esac

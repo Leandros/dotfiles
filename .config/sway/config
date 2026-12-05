@@ -338,8 +338,17 @@ bindsym Ctrl+Alt+BackSpace exec systemctl --user stop sway-session.target; exit
 
 # scratchpad
 bindsym $mod+Shift+k move scratchpad
-# Without the dropdown terminal, which also lives in the scratchpad.
-bindsym $mod+k exec ~/bin/dropdown --scratchpad
+# One window at a time (bin/scratchpad): $mod+k shows the last one and
+# enters the mode, where $mod+b / $mod+s go through the others; $mod+k
+# hides it and leaves, $mod+Return leaves and keeps it. No Escape binding:
+# the windows need it. A click elsewhere also leaves (scratchpad watch).
+bindsym $mod+k exec ~/bin/scratchpad toggle
+mode "scratchpad" {
+    bindsym $mod+b exec ~/bin/scratchpad prev
+    bindsym $mod+s exec ~/bin/scratchpad next
+    bindsym $mod+k exec ~/bin/scratchpad toggle
+    bindsym $mod+Return mode default
+}
 
 # Quake-style terminal (bin/dropdown), shared by all workspaces: $mod +
 # the key left of 1 (keycode 49: ^ in de and Bone 2, ` in us).
