@@ -1146,7 +1146,7 @@ New link or system file: install function, `check_link` or `cmp` check in
   creating it: "3" is a workspace named 3, not "3: web");
   the eww bar's workspace click is `ws-pick --go '${ws.name}'` (a
   workspace without a number has num -1); `$mod+z` fullscreen;
-  `$mod+k` / `$mod+Shift+k` scratchpad show / move; `bindcode $mod+49`
+  `$mod+k` / `$mod+Shift+k` scratchpad show (`dropdown --scratchpad`: scratchpad show without the dropdown, which the plain command cycled to, 2026-12-05) / move; `bindcode $mod+49`
   (the key left of 1, any layout) `bin/dropdown` (2026-12-04): one
   quake-style Alacritty (`--class dropdown`: sway app_id, X class) for
   all workspaces, in the scratchpad; a `for_window` rule floats it at the

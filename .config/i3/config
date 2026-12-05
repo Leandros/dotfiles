@@ -254,7 +254,8 @@ bindsym $mod+Shift+u exec "i3-nagbar -t warning -m 'You pressed the exit shortcu
 
 # scratchpad
 bindsym $mod+Shift+k move scratchpad
-bindsym $mod+k scratchpad show
+# Without the dropdown terminal, which also lives in the scratchpad.
+bindsym $mod+k exec --no-startup-id ~/bin/dropdown --scratchpad
 
 # Quake-style terminal (bin/dropdown), shared by all workspaces: $mod +
 # the key left of 1 (keycode 49: ^ in de and Bone 2, ` in us).

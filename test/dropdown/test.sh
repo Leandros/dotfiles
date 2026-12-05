@@ -4,7 +4,8 @@
 # and checks what it does: without a dropdown window it starts one, a
 # focused one goes to the scratchpad, any other (hidden, or shown on
 # another workspace) comes to this workspace at the top of the output.
-# sway matches the app_id, i3 the X class.
+# sway matches the app_id, i3 the X class. --scratchpad ($mod+k) is
+# scratchpad show without the dropdown.
 #
 # Usage: test/dropdown/test.sh
 #
@@ -64,9 +65,11 @@ tree() {
         "$scratch_nodes" "$ws_nodes" > "$TREE"
 }
 
-# Runs dropdown in sway (sway) or X (x); prints its exit status and output.
+# Runs dropdown in sway (sway) or X (x) with ARGS; prints its exit status
+# and output.
 run() {
     local session="$1" rc=0 out
+    shift
     : > "$CALLS"
     local -a env=(HOME="$FAKE_HOME" PATH="$STUBS:$PATH")
     if [[ "$session" == sway ]]; then
@@ -74,7 +77,7 @@ run() {
     else
         env+=(DISPLAY=:0)
     fi
-    out="$(env -u SWAYSOCK -u DISPLAY "${env[@]}" "$SCRIPT" 2>&1)" || rc=$?
+    out="$(env -u SWAYSOCK -u DISPLAY "${env[@]}" "$SCRIPT" "$@" 2>&1)" || rc=$?
     # The terminal starts detached: give it a moment to record its call.
     local _try
     for _try in 1 2 3 4 5 6 7 8 9 10; do
@@ -85,6 +88,51 @@ run() {
 }
 
 calls() { cat "$CALLS"; }
+
+# --scratchpad. Windows: sway's floating_con (the window itself) and i3's
+# (a floating_con around the window's con). WS holds the focused
+# workspace's nodes, SCRATCH the hidden ones, OTHER another workspace's.
+sp_tree() {
+    printf '{"type":"root","nodes":[{"type":"output","name":"__i3","nodes":[{"type":"workspace","name":"__i3_scratch","id":1,"nodes":[],"floating_nodes":[%s]}]},{"type":"output","name":"eDP-1","nodes":[{"type":"workspace","name":"1","id":2,"focused":%s,"nodes":[],"floating_nodes":[%s]},{"type":"workspace","name":"2","id":3,"nodes":[],"floating_nodes":[%s]}]}]}\n' \
+        "$2" "$4" "$1" "$3" > "$TREE"
+}
+sway_sp() { printf '{"type":"floating_con","id":%s,"app_id":"%s","scratchpad_state":"fresh","focused":%s,"nodes":[],"floating_nodes":[]}' "$1" "$2" "$3"; }
+x_sp() { printf '{"type":"floating_con","id":%s,"scratchpad_state":"changed","focused":false,"nodes":[{"type":"con","id":%s,"window_properties":{"class":"%s"},"scratchpad_state":"none","focused":%s,"nodes":[],"floating_nodes":[]}],"floating_nodes":[]}' "$1" "$(($1 + 1))" "$2" "$3"; }
+
+scratchpad_tests() {
+    # The dropdown first in the scratchpad: plain scratchpad show took it.
+    sp_tree "" "$(sway_sp 10 dropdown false),$(sway_sp 20 foot false)" "" false
+    expect "scratchpad: exit 0, quiet" "0" "$(run sway --scratchpad)"
+    expect "scratchpad: skips the dropdown" 'wm-msg <-q> <[con_id=20] scratchpad show>' "$(calls)"
+
+    sp_tree "" "$(sway_sp 10 dropdown false)" "" true
+    run sway --scratchpad > /dev/null
+    expect "scratchpad: only the dropdown: nothing" "" "$(calls)"
+
+    sp_tree "$(sway_sp 20 foot true)" "$(sway_sp 30 bar false)" "" false
+    run sway --scratchpad > /dev/null
+    expect "scratchpad: focused one hidden" 'wm-msg <-q> <[con_id=20] move scratchpad>' "$(calls)"
+
+    sp_tree "$(sway_sp 20 foot false)" "$(sway_sp 30 bar false)" "" true
+    run sway --scratchpad > /dev/null
+    expect "scratchpad: unfocused one here focused" 'wm-msg <-q> <[con_id=20] focus>' "$(calls)"
+
+    sp_tree "$(sway_sp 10 dropdown true)" "$(sway_sp 30 bar false)" "" false
+    run sway --scratchpad > /dev/null
+    expect "scratchpad: focused dropdown stays" 'wm-msg <-q> <[con_id=30] scratchpad show>' "$(calls)"
+
+    sp_tree "" "$(sway_sp 30 bar false)" "$(sway_sp 40 baz false)" true
+    run sway --scratchpad > /dev/null
+    expect "scratchpad: one shown elsewhere comes first" 'wm-msg <-q> <[con_id=40] scratchpad show>' "$(calls)"
+
+    sp_tree "" "$(x_sp 10 dropdown false),$(x_sp 20 URxvt false)" "" true
+    run x --scratchpad > /dev/null
+    expect "X scratchpad: skips the dropdown, shows the window" 'wm-msg <-q> <[con_id=21] scratchpad show>' "$(calls)"
+
+    sp_tree "$(x_sp 20 URxvt true)" "" "" false
+    run x --scratchpad > /dev/null
+    expect "X scratchpad: focused one hidden" 'wm-msg <-q> <[con_id=21] move scratchpad>' "$(calls)"
+}
 
 readonly SHOW='move scratchpad, scratchpad show, resize set width 100 ppt height 50 ppt, move position 0 0'
 
@@ -122,6 +170,7 @@ main() {
         expect "X hidden: shown by class" "wm-msg <-q> <[class=\"^dropdown\$\"] $SHOW>" "$(calls)"
     }
 
+    scratchpad_tests
     exit "$FAILED"
 }
 

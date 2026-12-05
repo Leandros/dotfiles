@@ -71,7 +71,7 @@ In X, xremap swaps the left Alt and Ctrl keys; in sway, the XKB option
 | Key | Action |
 |---|---|
 | `Mod+Shift+k` | Move window to the scratchpad |
-| `Mod+k` | Show / hide / cycle scratchpad windows |
+| `Mod+k` | Show / hide / cycle scratchpad windows (not the dropdown terminal) |
 | `Mod+^` (the key left of 1) | Show / hide the dropdown terminal (one for all workspaces) |
 
 ### Workspace mode

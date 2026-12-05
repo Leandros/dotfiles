@@ -9,7 +9,12 @@
 # it has the focus a call hides it; otherwise (hidden, or shown on another
 # workspace) a call brings it here, sized to this output.
 #
-# Usage: dropdown   ($mod + the key left of 1)
+# --scratchpad ($mod+k) is `scratchpad show` without the dropdown, which
+# the plain command cycles through like any scratchpad window: hide the
+# focused scratchpad window, else focus one on this workspace, else bring
+# one here (one shown on another workspace before a hidden one).
+#
+# Usage: dropdown [--scratchpad]   ($mod + the key left of 1)
 #
 set -euo pipefail
 
@@ -25,7 +30,40 @@ state() {
             | if .focused then "focused" else "unfocused" end) // empty'
 }
 
+# Prints "<action> <con id>" for --scratchpad, nothing without a window.
+# A window is a node with a scratchpad_state (sway: the window itself; i3:
+# the floating_con around it, so the id is its leaf's).
+scratchpad_action() {
+    "$WM_MSG" -t get_tree | jq -r --arg name "$NAME" '
+        def window: (.scratchpad_state? // "none") != "none"
+            and (any(.. | objects; .app_id? == $name or .window_properties?.class? == $name) | not);
+        def leaf: first(.. | objects | select((.nodes | length) == 0)).id;
+        [.. | objects | select(.type? == "workspace")
+            | {scratch: (.name == "__i3_scratch"),
+               here: any(.. | objects; .focused? == true),
+               wins: [.. | objects | select(window)
+                   | {id: leaf, focused: any(.. | objects; .focused? == true)}]}]
+        | (map(select(.here)) | first // {wins: []}) as $here
+        | ($here.wins | map(select(.focused)) | first) as $focused
+        | if $focused then "move scratchpad \($focused.id)"
+          elif ($here.wins | length) > 0 then "focus \($here.wins[0].id)"
+          else (map(select((.here | not) and (.scratch | not))) + map(select(.scratch))
+                | map(.wins[]) | first // empty | "scratchpad show \(.id)")
+          end'
+}
+
+scratchpad() {
+    local action
+    action="$(scratchpad_action)"
+    [[ -n "$action" ]] || return 0
+    "$WM_MSG" -q "[con_id=${action##* }] ${action% *}"
+}
+
 main() {
+    if [[ "${1:-}" == --scratchpad ]]; then
+        scratchpad
+        return
+    fi
     local criteria
     if [[ -n "${SWAYSOCK:-}" ]]; then
         criteria="[app_id=\"^$NAME\$\"]"
