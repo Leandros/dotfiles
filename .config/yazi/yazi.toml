@@ -8,3 +8,16 @@ sort_reverse   = true
 show_hidden    = true
 sort_dir_first = false
 linemode       = "size_and_mtime"
+
+# Images open in feh, at the picture, with its directory to browse (feh's
+# arrow keys). Linux only: elsewhere the preset `open` stays first. The
+# preset openers stay in the menu (O).
+[opener]
+feh = [
+	{ run = "feh --start-at %s1 .", orphan = true, desc = "feh", for = "linux" },
+]
+
+[open]
+prepend_rules = [
+	{ mime = "image/*", use = [ "feh", "open", "reveal" ] },
+]
