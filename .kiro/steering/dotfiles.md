@@ -1229,13 +1229,20 @@ New link or system file: install function, `check_link` or `cmp` check in
   installs the crate again. autorandr runs before i3.
 - `pwr lock|sleep|hibernate|performance|balanced|battery|mode`. Modes use
   busctl `org.freedesktop.UPower.PowerProfiles` (tuned-ppd).
-  `power-mode-auto` selects performance on AC and battery on battery, only
+  `power-mode-auto` selects performance on AC and balanced on battery (not power-saver: unusably slow, the user, 2026-12-05), only
   when the AC state changed since its last run (`/run/power-mode-auto/ac`), so
   a replayed udev event keeps a mode set with `pwr`. It also starts
   `nvidia-powerd` (Dynamic Boost, where its unit exists) on AC and stops it
   on battery (`--no-block`; the unit is ordered after it, so a boot on
   battery stops it). 2026-11: on battery it was a top wake-up source, and
-  is reported to keep the GPU from runtime D3.
+  is reported to keep the GPU from runtime D3. The udev rule fires on a
+  change of any power supply (2026-12-05): the P14s Gen 6 (kernel 7.2)
+  sends no uevent for the AC adapter (`Mains`) on plug or unplug, only for
+  `BAT0` and the `ucsi-source-psy-*` USB-C supplies, by when `AC/online`
+  has changed (checked with `udevadm monitor`); the `Mains`-only rule
+  never fired. Battery level events start the service too, which then
+  changes nothing. Test: the rule block of `test/power-mode/test.sh`
+  (`udevadm test --extra-rules-dir` on the machine's supplies).
 - Fans: `bin/fan [show]|max|auto` (thinkpad_acpi, `/proc/acpi/ibm/fan`,
   through sudo unless writable). `max` = `level full-speed` then
   `watchdog 120` (the driver's maximum): without a further command the

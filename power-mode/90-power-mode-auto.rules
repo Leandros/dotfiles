@@ -1,3 +1,7 @@
-# AC adapter plugged in or out: pick the power mode. --no-block, as udev
-# must not wait for D-Bus. Installed by bootstrap.sh.
-SUBSYSTEM=="power_supply", ACTION=="change", ATTR{type}=="Mains", RUN+="/usr/bin/systemctl start --no-block power-mode-auto.service"
+# AC adapter plugged in or out: pick the power mode. Any power supply's
+# change: the P14s Gen 6 (kernel 7.2) sends none for the AC adapter itself,
+# only for the battery and the USB-C supplies, by when the adapter's online
+# value has changed. power-mode-auto acts only when the AC state changed,
+# so battery level events change nothing. --no-block, as udev must not
+# wait for D-Bus. Installed by bootstrap.sh.
+SUBSYSTEM=="power_supply", ACTION=="change", RUN+="/usr/bin/systemctl start --no-block power-mode-auto.service"

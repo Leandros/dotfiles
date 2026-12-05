@@ -1,4 +1,4 @@
-# Power mode for the power source: performance on AC, battery on battery.
+# Power mode for the power source: performance on AC, balanced on battery.
 # Started at boot and by 90-power-mode-auto.rules. Installed by bootstrap.sh.
 [Unit]
 Description=Power mode for the power source

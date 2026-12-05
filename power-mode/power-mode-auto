@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# power-mode-auto - performance mode on AC, battery mode on battery.
+# power-mode-auto - performance mode on AC, balanced on battery.
 # NVIDIA's nvidia-powerd (Dynamic Boost), where installed, runs only on AC:
 # on battery it has nothing to boost, keeps waking the machine and was
 # reported to keep the GPU from runtime suspend.
@@ -54,7 +54,8 @@ main() {
     [[ "$ac" != "$last" ]] || exit 0
     case "$ac" in
         online) profile=performance ;;
-        offline) profile=power-saver ;;
+        # Not power-saver: it makes the machine unusably slow (the user).
+        offline) profile=balanced ;;
         *) exit 0 ;;
     esac
 

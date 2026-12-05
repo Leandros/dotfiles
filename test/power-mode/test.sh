@@ -2,6 +2,8 @@
 #
 # Tests the power modes of bin/pwr and power-mode/power-mode-auto against a
 # stub busctl that keeps the active profile in a file, and a fake sysfs.
+# The udev rule is checked with `udevadm test` on this machine's power
+# supplies (skipped without them or without --extra-rules-dir).
 #
 # Usage: test/power-mode/test.sh
 #
@@ -119,18 +121,18 @@ test_auto() {
 
     echo 0 > "$SYSFS/class/power_supply/AC/online"
     auto
-    expect "on battery: power-saver" "power-saver" "$(cat "$STATE")"
+    expect "on battery: balanced (power-saver is too slow)" "balanced" "$(cat "$STATE")"
 
     # A USB-C port that powers a phone is not the laptop's power source.
     add_supply ucsi-source-psy-USBC000:001 USB 1
     auto
-    expect "a USB supply does not count as AC" "power-saver" "$(cat "$STATE")"
+    expect "a USB supply does not count as AC" "balanced" "$(cat "$STATE")"
 
     # A replayed event (`udevadm trigger`, e.g. from an installer) with the
     # same AC state keeps a mode chosen by hand.
-    echo balanced > "$STATE"
+    echo power-saver > "$STATE"
     auto
-    expect "same AC state again: the manual choice stays" "balanced" "$(cat "$STATE")"
+    expect "same AC state again: the manual choice stays" "power-saver" "$(cat "$STATE")"
     echo 1 > "$SYSFS/class/power_supply/AC/online"
     auto
     expect "plugged in: performance" "performance" "$(cat "$STATE")"
@@ -176,8 +178,34 @@ test_nvidia_powerd() {
     expect "same AC state again: nvidia-powerd left alone" "" "$(grep '^systemctl' "$CALLS" || true)"
 }
 
+# The rule starts the service on a change of any power supply: the P14s
+# Gen 6 (kernel 7.2) sends no uevent for the AC adapter (Mains) itself,
+# only for BAT0 and the USB-C supplies, which see the new AC state.
+test_rule() {
+    local rules="$TMP/rules" supply name n=0
+    if ! udevadm test --help 2>&1 | grep -q -- --extra-rules-dir; then
+        ok "rule: skipped (udevadm without --extra-rules-dir)"
+        return
+    fi
+    mkdir -p "$rules"
+    cp "$HERE/../../power-mode/90-power-mode-auto.rules" "$rules/"
+    for supply in /sys/class/power_supply/*; do
+        [[ -e "$supply" ]] || continue
+        name="$(basename "$supply")"
+        n=$((n + 1))
+        if udevadm test --action=change --extra-rules-dir="$rules" "$supply" 2>&1 \
+            | grep -q 'RUN{program} : /usr/bin/systemctl start --no-block power-mode-auto.service'; then
+            ok "rule: change of $name ($(cat "$supply/type")) starts the service"
+        else
+            fail "rule: change of $name ($(cat "$supply/type")) does not start the service"
+        fi
+    done
+    [[ $n -gt 0 ]] || ok "rule: skipped (no power supplies)"
+}
+
 main() {
     write_stubs
+    test_rule
     test_pwr
     test_auto
     test_nvidia_powerd
