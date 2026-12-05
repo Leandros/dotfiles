@@ -86,7 +86,7 @@ run() {
 
 calls() { cat "$CALLS"; }
 
-readonly SHOW='move scratchpad, scratchpad show, resize set width 100 ppt height 40 ppt, move position 0 0'
+readonly SHOW='move scratchpad, scratchpad show, resize set width 100 ppt height 50 ppt, move position 0 0'
 
 main() {
     write_stubs
@@ -95,9 +95,9 @@ main() {
 
     tree "" 0
     expect "none: exit 0, quiet" "0" "$(run sway)"
-    expect "none: starts the terminal" "alacritty --class dropdown" "$(calls)"
+    expect "none: starts the terminal" "alacritty --class dropdown -o window.opacity=0.85" "$(calls)"
     run x > /dev/null
-    expect "X none: the same terminal" "alacritty --class dropdown" "$(calls)"
+    expect "X none: the same terminal" "alacritty --class dropdown -o window.opacity=0.85" "$(calls)"
 
     # shellcheck disable=SC2059 # the window templates are formats
     {

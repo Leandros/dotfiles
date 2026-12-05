@@ -1138,7 +1138,8 @@ New link or system file: install function, `check_link` or `cmp` check in
   (the key left of 1, any layout) `bin/dropdown` (2026-12-04): one
   quake-style Alacritty (`--class dropdown`: sway app_id, X class) for
   all workspaces, in the scratchpad; a `for_window` rule floats it at the
-  top (100 ppt x 40 ppt); focused, a press hides it, else it comes here
+  top (100 ppt x 50 ppt), `window.opacity=0.85` (background only; i3:
+  picom composites it); focused, a press hides it, else it comes here
   through the scratchpad (also from another workspace) and is sized to
   this output; test `test/dropdown/test.sh`; `$mod+Ctrl+direction` `move workspace to
   output`. dunst (notifications) starts in `.xprofile` (`stop -x` first)
