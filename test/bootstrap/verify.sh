@@ -261,6 +261,24 @@ check_devtools() {
     check_version just    "just $JUST_VERSION" just --version
     check_version typst   "typst $TYPST_VERSION" typst --version
     check_version stylua  "stylua $STYLUA_VERSION" stylua --version
+    check_version aws     "aws-cli/$AWS_CLI_VERSION " aws --version
+    local aws_dirs
+    aws_dirs="$(cd /usr/local/aws-cli/v2 2>/dev/null && printf '%s ' *)"
+    if [[ "$aws_dirs" == "$AWS_CLI_VERSION current " ]]; then
+        ok "aws-cli holds only $AWS_CLI_VERSION"
+    else
+        fail "aws-cli versions: '$aws_dirs'"
+    fi
+    check_version tofu    "OpenTofu v$OPENTOFU_VERSION" tofu --version
+    # bash-style completers (bashcompinit in .zshrc), so no fpath files.
+    local comps
+    # shellcheck disable=SC2016 # zsh code
+    comps="$(/usr/local/bin/zsh -i -c 'print -r -- "aws=${_comps[aws]:-none} tofu=${_comps[tofu]:-none}"' 2>/dev/null | tail -n 1)"
+    if [[ "$comps" == *"aws=_bash_complete"*"aws_completer"* && "$comps" == *"tofu=_bash_complete"*"tofu"* ]]; then
+        ok "aws and tofu zsh completion"
+    else
+        fail "aws and tofu zsh completion: '$comps'"
+    fi
     check_version rust-analyzer "rust-analyzer " "$HOME/.cargo/bin/rust-analyzer" --version
     if "$HOME/.cargo/bin/rustup" component list --installed --toolchain stable 2>/dev/null \
         | grep -q '^llvm-tools'; then
@@ -338,6 +356,7 @@ check_no_devtools() {
     for path in /usr/local/bin/lazygit /usr/local/bin/gh /usr/local/share/zsh-completions/_gh \
         /usr/local/share/man/man1/gh.1 /usr/local/bin/direnv /usr/local/bin/lspmux \
         /usr/local/bin/just /usr/local/bin/typst /usr/local/bin/stylua \
+        /usr/local/bin/aws /usr/local/aws-cli /usr/local/bin/tofu \
         "$HOME/.config/lazygit/config.yml" "$HOME/.config/lspmux/config.toml" \
         /etc/systemd/system/lspmux.service "$HOME/.local/share/nvim/lazy/vimspector/gadgets/linux/CodeLLDB"; do
         check_absent devtools "$path"

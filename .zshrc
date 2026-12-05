@@ -1027,10 +1027,12 @@ if [ -f "$HOME/.local/bin/mise" ]; then
     fi
 fi
 
-# ━━ Terraform completion ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-if command -v terraform >/dev/null 2>&1; then
+# ━━ Terraform, OpenTofu and AWS CLI completion (bash style) ━━━━━━━━━━━
+if (( $+commands[terraform] || $+commands[tofu] || $+commands[aws_completer] )); then
     autoload -U +X bashcompinit && bashcompinit
-    complete -o nospace -C $(command -v terraform) terraform
+    (( $+commands[terraform] )) && complete -o nospace -C "$commands[terraform]" terraform
+    (( $+commands[tofu] )) && complete -o nospace -C "$commands[tofu]" tofu
+    (( $+commands[aws_completer] )) && complete -C "$commands[aws_completer]" aws
 fi
 
 

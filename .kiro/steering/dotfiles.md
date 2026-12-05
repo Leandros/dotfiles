@@ -91,7 +91,7 @@ Report, Main.
   steps. Env: `BOOTSTRAP_CATEGORIES`, `BOOTSTRAP_XORG=1` (adds `desktop`;
   the prompt still runs), `BOOTSTRAP_DPI_SCALE`, `BOOTSTRAP_NONINTERACTIVE=1`,
   `BOOTSTRAP_DOTFILES_REPO`, `BOOTSTRAP_DOTFILES_REF`.
-- Categories: `basic` always; `devtools` (lazygit, gh, direnv, just, typst, stylua,
+- Categories: `basic` always; `devtools` (lazygit, gh, direnv, just, typst, stylua, aws, tofu,
   rust-analyzer, lspmux, codelldb, KVM/libvirt), `desktop` (the Xorg/i3 desktop) and `desktop-wayland`
   (sway, Fedora 43+ only: `wayland_supported`) and `business` (Zoom, Tailscale; the
   desktop's distros, `xorg_supported || desktop_apps_only`, needs no desktop category) are
@@ -642,6 +642,18 @@ New link or system file: install function, `check_link` or `cmp` check in
   would take `ghostty.1`) and `gh completion -s zsh` into
   `$PREFIX/share/zsh-completions/_gh` (on `.zshrc`'s fpath). The stamp
   check also wants the completion file, so an install without it repeats.
+- AWS CLI v2 (`install_aws_cli`, step `aws-cli`, devtools; 2026-12-05):
+  AWS's bundled installer zip (`AWS_CLI_VERSION`, newest in
+  <https://github.com/aws/aws-cli/tags>; own Python, runs on AL2) into
+  `/usr/local/aws-cli/v2/<version>`, `aws` and `aws_completer` linked into
+  `/usr/local/bin`; the installer keeps old versions, so others are removed
+  after an update. macOS: the `.pkg` with `installer`. OpenTofu
+  (`install_tofu`, step `tofu`, devtools): the release zip
+  (`OPENTOFU_VERSION`, static Go binary). Both complete through
+  bashcompinit in `.zshrc` (`complete -C aws_completer aws`, `complete -C
+  tofu tofu`, next to terraform's), not fpath files. Downloads from
+  `awscli.amazonaws.com` broke off mid-TLS with the VPN connected
+  (2026-12-05); without it they work.
 - Rust is not pinned: `install_rust` runs `rustup toolchain install stable`
   (installs or updates) and `rustup default stable` on every run. The
   `rust-analyzer` in `~/.cargo/bin` is a rustup proxy that runs the default
