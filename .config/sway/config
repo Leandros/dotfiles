@@ -367,9 +367,11 @@ mode "scratchpad" {
 }
 
 # Quake-style terminal (bin/dropdown), shared by all workspaces: $mod +
-# the key left of 1 (keycode 49: ^ in de and Bone 2, ` in us).
+# the key left of 1 (keycode 49: ^ in de and Bone 2, ` in us), or $mod+q
+# (q for Quake; by letter: the ErgoDox has no key left of 1).
 for_window [app_id="^dropdown$"] floating enable, border pixel 2, resize set width 100 ppt height 50 ppt, move position 0 0
 bindcode $mod+49 exec ~/bin/dropdown
+bindsym $mod+q exec ~/bin/dropdown
 
 # Back to the previous workspace.
 bindsym $mod+Tab workspace back_and_forth

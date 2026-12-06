@@ -1178,7 +1178,9 @@ New link or system file: install function, `check_link` or `cmp` check in
   with the mode) leaves the mode on focus of another window or workspace.
   The dropdown is never one of them (plain `scratchpad show` cycled to
   it); test `test/scratchpad/test.sh`; `bindcode $mod+49`
-  (the key left of 1, any layout) `bin/dropdown` (2026-12-04): one
+  (the key left of 1, any layout) and `bindsym $mod+q` (2026-12-06, q for
+  Quake: the ErgoDox EZ has no key left of 1; by letter, as its firmware
+  makes Bone 2 and sends the letter's US key) `bin/dropdown` (2026-12-04): one
   quake-style Alacritty (`--class dropdown`: sway app_id, X class) for
   all workspaces, in the scratchpad; a `for_window` rule floats it at the
   top (100 ppt x 50 ppt), `window.opacity=0.85` (background only; i3:

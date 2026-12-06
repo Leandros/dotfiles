@@ -82,7 +82,7 @@ S
 for c in fuzzel sway-easyfocus swaytiles wdisplays amixer brightnessctl pkill swaynag systemctl kanshictl; do
     stub "$H/stubs/$c"
 done
-for c in term clip-pick sway-autostart touchpad; do stub "$H/bin/$c"; done
+for c in term clip-pick dropdown sway-autostart touchpad; do stub "$H/bin/$c"; done
 cp /src/theme /src/wm-msg "$H/bin/"
 printf '#!/bin/sh\nexec sleep 600\n' > "$H/bin/i3status-kb"
 chmod +x "$H/bin/i3status-kb"
@@ -209,6 +209,10 @@ key -M logo i -m logo
 called "fuzzel" && ok "Mod+i: fuzzel" || fail "Mod+i"
 key -M logo c -m logo
 called "clip-pick" && ok "Mod+c: ~/bin/clip-pick" || fail "Mod+c"
+# By letter: the ErgoDox has no key left of 1 (bindcode 49; wtype's own
+# keymap gives its keys other codes, so that one is not pressed here).
+key -M logo q -m logo
+called "dropdown" && ok "Mod+q: ~/bin/dropdown" || fail "Mod+q"
 key -k XF86Display
 called "wdisplays" && ok "XF86Display: wdisplays" || fail "XF86Display"
 key -k XF86AudioMute

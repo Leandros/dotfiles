@@ -77,7 +77,7 @@ In X, xremap swaps the left Alt and Ctrl keys; in sway, the XKB option
 | `Mod+Shift+j` (scratchpad mode) | Close the window, stop the mode |
 | `Mod+Shift+b/n/r/s` (scratchpad mode) | Move the window left / down / up / right (50 px) |
 | `Mod+Ctrl+b/n/r/s` (scratchpad mode) | Narrower / taller / shorter / wider (50 px; with Shift 10 px) |
-| `Mod+^` (the key left of 1) | Show / hide the dropdown terminal (one for all workspaces) |
+| `Mod+^` (the key left of 1) or `Mod+q` | Show / hide the dropdown terminal (one for all workspaces) |
 
 ### Workspace mode
 

@@ -88,6 +88,21 @@ run() {
 
 calls() { cat "$CALLS"; }
 
+# The keys that run dropdown in CONFIG, as written there (sorted).
+dropdown_keys() {
+    sed -nE 's/^(bind(sym|code)) ([^ ]+) exec (--no-startup-id )?~\/bin\/dropdown$/\1 \3/p' "$1" | sort | tr '\n' ';'
+}
+
+# $mod + the key left of 1 (by position) and $mod+q (q for Quake, by
+# letter: the ErgoDox has no key left of 1 and makes Bone 2 in its
+# firmware, so its q arrives as the letter q too).
+check_bindings() {
+    local config want="bindcode \$mod+49;bindsym \$mod+q;"
+    for config in .config/sway/config .config/i3/config; do
+        expect "$config: the dropdown keys" "$want" "$(dropdown_keys "$HERE/../../$config")"
+    done
+}
+
 readonly SHOW='move scratchpad, scratchpad show, resize set width 100 ppt height 50 ppt, move position 0 0'
 
 main() {
@@ -124,6 +139,7 @@ main() {
         expect "X hidden: shown by class" "wm-msg <-q> <[class=\"^dropdown\$\"] $SHOW>" "$(calls)"
     }
 
+    check_bindings
     exit "$FAILED"
 }
 
