@@ -465,7 +465,7 @@ check_desktop_shared() {
     local name theme_out idle_want idle_have pwr_out enabled pair font_line font_want
     local kmscon_font kmscon_font_want status_line kb_out keymap wezterm_stamp eww_libs bin bt_enabled
     for name in kb i3status-kb pwr theme flightmode touchpad charge caffeinate fan smb bar \
-        pkill-display term syncthing-status wm-msg ws-pick dropdown scratchpad idle-timeout screenshot; do
+        pkill-display term syncthing-status wm-msg ws-pick dropdown scratchpad idle-timeout idle-why screenshot; do
         check_link "$HOME/bin/$name" "$D/bin/$name"
     done
     theme_out="$("$HOME/bin/theme" show 2>&1 || true)"
@@ -847,11 +847,12 @@ check_wayland() {
         check_version cliphist "$CLIPHIST_VERSION" cliphist version
     fi
     # sway-audio-idle-inhibit has no --version: the stamp holds the pinned
-    # release, and every library it links must resolve.
-    if [[ "$(cat /usr/local/share/bootstrap/sway-audio-idle-inhibit 2>/dev/null)" == "$SWAY_AUDIO_IDLE_INHIBIT_VERSION" ]]; then
-        ok "sway-audio-idle-inhibit $SWAY_AUDIO_IDLE_INHIBIT_VERSION"
+    # release and its patch (patches/sway-audio-idle-inhibit-bus-per-inhibit.patch),
+    # and every library it links must resolve.
+    if [[ "$(cat /usr/local/share/bootstrap/sway-audio-idle-inhibit 2>/dev/null)" == "$SWAY_AUDIO_IDLE_INHIBIT_VERSION+bus-per-inhibit" ]]; then
+        ok "sway-audio-idle-inhibit $SWAY_AUDIO_IDLE_INHIBIT_VERSION+bus-per-inhibit"
     else
-        fail "sway-audio-idle-inhibit: stamp not $SWAY_AUDIO_IDLE_INHIBIT_VERSION"
+        fail "sway-audio-idle-inhibit: stamp not $SWAY_AUDIO_IDLE_INHIBIT_VERSION+bus-per-inhibit"
     fi
     saii_libs="$(ldd /usr/local/bin/sway-audio-idle-inhibit 2>&1 || true)"
     if [[ "$saii_libs" == *"libpulse"* && "$saii_libs" != *"not found"* ]]; then

@@ -2678,6 +2678,7 @@ link_xorg_dotfiles() {
     link "$d/bin/dropdown" "$HOME/bin/dropdown"
     link "$d/bin/scratchpad" "$HOME/bin/scratchpad"
     link "$d/bin/idle-timeout" "$HOME/bin/idle-timeout"
+    link "$d/bin/idle-why" "$HOME/bin/idle-why"
     link "$d/bin/screenshot" "$HOME/bin/screenshot"
     link "$d/.xinitrc" "$HOME/.xinitrc"
     link "$d/.xprofile" "$HOME/.xprofile"
@@ -3090,14 +3091,23 @@ install_sway() {
 # Holds a logind idle inhibitor while audio plays or records, so swayidle
 # does not lock or suspend during a call. No distro packages it. It has no
 # systemd unit: ~/bin/sway-autostart starts it.
+# patches/sway-audio-idle-inhibit-bus-per-inhibit.patch (upstream pull
+# request #49): 0.2.0 aborted when the first stream came a minute or more
+# after its start (its idle system bus connection was gone). The stamp
+# names the patch, so a machine with the plain build rebuilds once.
+readonly SWAY_AUDIO_IDLE_INHIBIT_PATCH="bus-per-inhibit"
+
 install_sway_audio_idle_inhibit() {
     local version="$SWAY_AUDIO_IDLE_INHIBIT_VERSION" dir
-    is_current sway-audio-idle-inhibit "$version" "$PREFIX/bin/sway-audio-idle-inhibit" && return
+    local stamp="$version+$SWAY_AUDIO_IDLE_INHIBIT_PATCH"
+    is_current sway-audio-idle-inhibit "$stamp" "$PREFIX/bin/sway-audio-idle-inhibit" && return
 
     $SUDO dnf install -y -q meson gcc-c++ pulseaudio-libs-devel systemd-devel
-    dir="$(fetch_unpack "$GITHUB/ErikReider/SwayAudioIdleInhibit/archive/refs/tags/v$version.tar.gz")"
+    dir="$(unpacked_root "$(fetch_unpack "$GITHUB/ErikReider/SwayAudioIdleInhibit/archive/refs/tags/v$version.tar.gz")")"
+    patch -d "$dir" -p1 -s < "$DOTFILES_DIR/patches/sway-audio-idle-inhibit-$SWAY_AUDIO_IDLE_INHIBIT_PATCH.patch" ||
+        die "sway-audio-idle-inhibit: patch does not apply to $version"
     (
-        cd "$(unpacked_root "$dir")"
+        cd "$dir"
         # Upstream sets werror: new warnings of a newer compiler must not
         # stop the build.
         quiet meson setup build --prefix="$PREFIX" --buildtype=release -Dwerror=false
@@ -3105,7 +3115,7 @@ install_sway_audio_idle_inhibit() {
         # Built as the user; root only copies (see build_nvim).
         quiet $SUDO meson install -C build --no-rebuild
     )
-    mark_current sway-audio-idle-inhibit "$version"
+    mark_current sway-audio-idle-inhibit "$stamp"
 }
 
 # Per-workspace tiling layouts for sway: one Python file (standard library,
@@ -3164,7 +3174,7 @@ link_wayland_dotfiles() {
     # feh: images fit the window.
     link "$d/.config/feh" "$HOME/.config/feh"
     for name in kb i3status-kb pwr theme flightmode touchpad charge caffeinate fan smb bar \
-        pkill-display term syncthing-status wm-msg ws-pick dropdown scratchpad idle-timeout screenshot sway-autostart kanshi-save clip-pick \
+        pkill-display term syncthing-status wm-msg ws-pick dropdown scratchpad idle-timeout idle-why screenshot sway-autostart kanshi-save clip-pick \
         vmware-ungrab; do
         link "$d/bin/$name" "$HOME/bin/$name"
     done

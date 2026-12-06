@@ -1,0 +1,487 @@
+#!/usr/bin/env bash
+#
+# idle-why - what keeps this session from locking or suspending when idle.
+#
+# Checks what the session's idle daemon (idle-timeout) obeys:
+#
+# - The daemon: swayidle (sway) or xidlehook (X) of this session must run
+#   with a lock and a suspend timeout. xrdp sessions get none.
+# - logind block inhibitors (systemd-inhibit --list). An idle one turns off
+#   all of swayidle's timeouts (swayidle 1.9 reads BlockInhibited); xidlehook
+#   ignores it. A sleep one makes logind refuse `systemctl suspend` (since
+#   systemd 257 also the owner's): no idle suspend, no `pwr sleep`; the lid
+#   still suspends. A handle-lid-switch one stops the lid.
+# - Audio: sway-audio-idle-inhibit holds a logind idle inhibitor while any
+#   stream with a client is uncorked, playback or recording (0.2.0,
+#   pulse.cpp). xidlehook --not-when-audio counts uncorked playback streams,
+#   with or without a client. An open but silent stream counts too (e.g.
+#   speech-dispatcher's sd_dummy).
+# - Windows: in sway the views whose idle inhibitor is active (`inhibit_idle`
+#   in the tree: an application's, while visible, or the config's
+#   `inhibit_idle fullscreen`). xidlehook --not-when-fullscreen skips its
+#   timers while any window, on any workspace, is fullscreen.
+# - caffeinate: in X it disables xidlehook's timers (xidlehook-client
+#   query), in sway it holds logind inhibitors.
+# - logind's CanSuspend, and the lid action: docked (an external display or
+#   a dock) logind uses HandleLidSwitchDocked, ignore by default.
+#
+# Input resets the idle time, and these checks cannot see it: `input`
+# counts the events of each input device (libinput debug-events; the input
+# group or root) while nothing should touch them.
+#
+# Without SWAYSOCK and DISPLAY (a tty, ssh) it takes the session of the
+# user's running swayidle or xidlehook.
+#
+# Usage: idle-why                  what blocks the idle lock and suspend now
+#        idle-why input [SECONDS]  count input events per device for SECONDS
+#                                  (30); touch nothing meanwhile
+#
+set -euo pipefail
+
+# Tests set IDLE_WHY_PROC.
+readonly PROC="${IDLE_WHY_PROC:-/proc}"
+readonly LOGIND=(org.freedesktop.login1 /org/freedesktop/login1 org.freedesktop.login1.Manager)
+readonly AUDIO_INHIBIT="sway-audio-idle-inhibit"
+readonly INPUT_SECONDS=30
+# libinput also reports the key-up of the Enter that started this.
+readonly INPUT_SKIP_S=1
+readonly SECONDS_PATTERN='^[1-9][0-9]*$'
+readonly TITLE_MAX=60
+readonly SLEEP_ACTIONS="suspend hibernate hybrid-sleep suspend-then-hibernate sleep"
+
+SESSION="" KEY="" ADOPTED=""
+# "pid<TAB>program" of this user's processes.
+PROCS=""
+LOCK_BLOCKS=() SUSPEND_BLOCKS=() LID_BLOCKS=() NOTES=()
+# xidlehook: its socket, conditions and timers (absolute seconds, commands).
+XIH_SOCKET="" XIH_AUDIO="" XIH_FULLSCREEN=""
+XIH_TIMES=() XIH_CMDS=()
+
+die() { printf 'idle-why: %s\n' "$*" >&2; exit 1; }
+
+usage() {
+    sed -n '/^# Usage:/,/^#$/{/^#$/d;s/^# \{0,1\}//;p}' "$0" >&2
+    exit 2
+}
+
+# Reads the NUL-separated FILE into the array ARGS; fails when unreadable.
+read_nul() {
+    ARGS=()
+    mapfile -d '' -t ARGS 2>/dev/null < "$1"
+}
+
+# The program of a command line: argv[0], or the script a shell runs.
+program() {
+    local prog="${ARGS[0]##*/}"
+    if [[ "$prog" =~ ^(bash|sh|dash|zsh)$ && ${#ARGS[@]} -gt 1 ]]; then
+        prog="${ARGS[1]##*/}"
+    fi
+    printf '%s' "$prog"
+}
+
+scan_procs() {
+    local dir
+    for dir in "$PROC"/[0-9]*; do
+        [[ -O "$dir" ]] || continue
+        read_nul "$dir/cmdline" || continue
+        [[ ${#ARGS[@]} -gt 0 ]] || continue
+        PROCS+="${dir##*/}"$'\t'"$(program)"$'\n'
+    done
+}
+
+# env_of PID NAME: the value of NAME in the process's environment.
+env_of() {
+    local entry
+    read_nul "$PROC/$1/environ" || return 0
+    for entry in ${ARGS[@]+"${ARGS[@]}"}; do
+        if [[ "$entry" == "$2="* ]]; then
+            printf '%s' "${entry#*=}"
+            return
+        fi
+    done
+}
+
+# procs NAME [all]: the pids running NAME, of this session unless `all`.
+procs() {
+    local pid prog
+    while IFS=$'\t' read -r pid prog; do
+        [[ "$prog" == "$1" ]] || continue
+        if [[ -z "${2:-}" && -n "$KEY" ]]; then
+            [[ "${KEY%%=*}=$(env_of "$pid" "${KEY%%=*}")" == "$KEY" ]] || continue
+        fi
+        echo "$pid"
+    done <<< "$PROCS"
+}
+
+detect_session() {
+    if [[ -n "${SWAYSOCK:-}" ]]; then
+        SESSION=sway KEY="WAYLAND_DISPLAY=${WAYLAND_DISPLAY:-}"
+    elif [[ -n "${XRDP_SESSION:-}" ]]; then
+        SESSION=xrdp KEY="DISPLAY=${DISPLAY:-}"
+    elif [[ -n "${DISPLAY:-}" ]]; then
+        SESSION=x KEY="DISPLAY=$DISPLAY"
+    else
+        adopt_session
+    fi
+}
+
+# A tty or ssh: the session of the user's first swayidle or xidlehook.
+adopt_session() {
+    local pid
+    pid="$(procs swayidle | head -n 1)"
+    if [[ -n "$pid" ]]; then
+        SWAYSOCK="$(env_of "$pid" SWAYSOCK)" WAYLAND_DISPLAY="$(env_of "$pid" WAYLAND_DISPLAY)"
+        export SWAYSOCK WAYLAND_DISPLAY
+        SESSION=sway KEY="WAYLAND_DISPLAY=$WAYLAND_DISPLAY" ADOPTED="swayidle (pid $pid)"
+        return
+    fi
+    pid="$(procs xidlehook | head -n 1)"
+    if [[ -n "$pid" ]]; then
+        DISPLAY="$(env_of "$pid" DISPLAY)" XAUTHORITY="$(env_of "$pid" XAUTHORITY)"
+        export DISPLAY XAUTHORITY
+        SESSION=x KEY="DISPLAY=$DISPLAY" ADOPTED="xidlehook (pid $pid)"
+        return
+    fi
+    SESSION=none
+    NOTES+=("no session: SWAYSOCK and DISPLAY are not set and no swayidle or xidlehook runs")
+}
+
+minutes() {
+    if (( $1 % 60 == 0 )); then printf '%d min' $(($1 / 60)); else printf '%d s' "$1"; fi
+}
+
+# lock, suspend or empty for an idle daemon's command.
+kind() {
+    case "$1" in
+        *suspend*|*hibernate*) echo suspend ;;
+        *lock*)                echo lock ;;
+    esac
+}
+
+joined() { local IFS=,; printf '%s' "$*" | sed 's/,/, /g'; }
+
+check_swayidle() {
+    local pids pid i lock="" suspend="" times
+    mapfile -t pids < <(procs swayidle)
+    if [[ ${#pids[@]} -eq 0 ]]; then
+        echo "Idle daemon: none"
+        LOCK_BLOCKS+=("no swayidle runs in this session (idle-timeout start)")
+        return
+    fi
+    for pid in "${pids[@]}"; do
+        read_nul "$PROC/$pid/cmdline" || continue
+        times=""
+        for ((i = 0; i + 2 < ${#ARGS[@]}; i++)); do
+            [[ "${ARGS[i]}" == timeout ]] || continue
+            case "$(kind "${ARGS[i + 2]}")" in
+                lock)    lock=1; times+="${times:+, }lock after $(minutes "${ARGS[i + 1]}")" ;;
+                suspend) suspend=1; times+="${times:+, }suspend after $(minutes "${ARGS[i + 1]}")" ;;
+                *)       times+="${times:+, }'${ARGS[i + 2]}' after $(minutes "${ARGS[i + 1]}")" ;;
+            esac
+            i=$((i + 2))
+        done
+        echo "Idle daemon: swayidle (pid $pid): ${times:-no timeouts}"
+    done
+    local which why
+    which="swayidle (pid $(joined "${pids[@]}"))"
+    why="(no ~/.config/idle.conf at its start? idle-timeout)"
+    [[ -n "$lock" ]] || LOCK_BLOCKS+=("$which has no lock timeout $why")
+    [[ -n "$suspend" ]] || SUSPEND_BLOCKS+=("$which has no suspend timeout $why")
+}
+
+check_xidlehook() {
+    local pid i total=0 conditions=() times=""
+    pid="$(procs xidlehook | head -n 1)"
+    if [[ -z "$pid" ]]; then
+        echo "Idle daemon: none"
+        LOCK_BLOCKS+=("no xidlehook runs in this session (idle-timeout start)")
+        return
+    fi
+    read_nul "$PROC/$pid/cmdline" || return 0
+    for ((i = 0; i < ${#ARGS[@]}; i++)); do
+        case "${ARGS[i]}" in
+            --not-when-audio)      XIH_AUDIO=1 ;;
+            --not-when-fullscreen) XIH_FULLSCREEN=1 ;;
+            --socket)              XIH_SOCKET="${ARGS[i + 1]:-}"; i=$((i + 1)) ;;
+            --timer)
+                # Timers chain: each starts when the one before fires.
+                total=$((total + ${ARGS[i + 1]:-0}))
+                XIH_TIMES+=("$total")
+                XIH_CMDS+=("${ARGS[i + 2]:-}")
+                times+="${times:+, }$(kind "${ARGS[i + 2]:-}") after $(minutes "$total")"
+                i=$((i + 3)) ;;
+        esac
+    done
+    [[ -n "$XIH_AUDIO" ]] && conditions+=("audio plays")
+    [[ -n "$XIH_FULLSCREEN" ]] && conditions+=("a window is fullscreen")
+    local suffix=""
+    if [[ ${#conditions[@]} -gt 0 ]]; then
+        suffix="; not while ${conditions[0]}"
+        [[ ${#conditions[@]} -gt 1 ]] && suffix+=" or ${conditions[1]}"
+    fi
+    echo "Idle daemon: xidlehook (pid $pid): ${times:-no timers}$suffix"
+    [[ -n "$XIH_SOCKET" ]] && check_xidlehook_timers
+}
+
+# caffeinate (X) disables timers through the socket; one killed with -9
+# leaves them so.
+check_xidlehook_timers() {
+    local out timer kind caffeinated holder
+    if ! out="$(xidlehook-client --socket "$XIH_SOCKET" query 2>&1)"; then
+        NOTES+=("xidlehook-client query failed, timers not checked: $out")
+        return
+    fi
+    caffeinated="$(procs caffeinate all | head -n 1)"
+    if [[ -n "$caffeinated" ]]; then
+        holder=": caffeinate (pid $caffeinated) holds it off"
+    else
+        holder=", no caffeinate runs (xidlehook-client --socket $XIH_SOCKET control --action enable)"
+    fi
+    # Rust's pretty Debug output: "timer: 1," ... "disabled: true,".
+    while read -r timer; do
+        kind="$(kind "${XIH_CMDS[timer]:-}")"
+        case "$kind" in
+            lock)    LOCK_BLOCKS+=("xidlehook timer $timer (lock) is disabled$holder") ;;
+            *)       SUSPEND_BLOCKS+=("xidlehook timer $timer (${kind:-${XIH_CMDS[timer]:-?}}) is disabled$holder") ;;
+        esac
+    done < <(awk '/^ *timer: [0-9]+,/ { t = $2 + 0 } /^ *disabled: true,/ { print t }' <<< "$out")
+}
+
+# logind block inhibitors; delay ones only make sleep wait a moment.
+check_logind() {
+    local out what who why pid desc item
+    if ! out="$(busctl --json=short call "${LOGIND[@]}" ListInhibitors 2>&1)"; then
+        NOTES+=("logind inhibitors not checked: $out")
+        return
+    fi
+    while IFS=$'\t' read -r what who pid why; do
+        [[ -n "$what" ]] || continue
+        desc="$who (pid $pid): $why"
+        for item in ${what//:/ }; do
+            case "$item" in
+                idle)
+                    if [[ "$SESSION" == x || "$SESSION" == xrdp ]]; then
+                        NOTES+=("logind idle inhibitor: $desc (xidlehook ignores it)")
+                    else
+                        LOCK_BLOCKS+=("logind idle inhibitor: $desc")
+                    fi ;;
+                sleep)             SUSPEND_BLOCKS+=("logind sleep inhibitor: $desc") ;;
+                handle-lid-switch) LID_BLOCKS+=("logind handle-lid-switch inhibitor: $desc") ;;
+            esac
+        done
+    done < <(jq -r '.data[0][] | select(.[3] == "block")
+        | [.[0], (.[1] | if . == "" then "?" else . end), (.[5] | tostring), .[2]] | @tsv' <<< "$out")
+}
+
+# Uncorked streams of KIND (sink-inputs, source-outputs): the client (- for
+# none: read collapses an empty field at a tab) and a description.
+uncorked() {
+    local out
+    out="$(pactl -f json list "$1" 2>/dev/null)" || return 1
+    jq -r '.[] | select(.corked == false) | .properties as $p
+        | ([($p["application.process.binary"] // "" | select(. != "")),
+            ($p["application.process.id"] // "" | select(. != "") | "pid " + .)] | join(", ")) as $ids
+        | [(.client // "-" | tostring),
+           ($p["application.name"] // "?") + (if $ids == "" then "" else " (" + $ids + ")" end)
+             + ": " + ($p["media.name"] // "?")]
+        | @tsv' <<< "$out"
+}
+
+check_audio() {
+    local client desc out
+    if [[ "$SESSION" == sway ]]; then
+        if [[ -z "$(procs "$AUDIO_INHIBIT" all)" ]]; then
+            NOTES+=("$AUDIO_INHIBIT does not run: playing audio does not keep the session awake")
+            return
+        fi
+        local kind label
+        for kind in sink-inputs source-outputs; do
+            label=playback
+            [[ "$kind" == source-outputs ]] && label=recording
+            if ! out="$(uncorked "$kind")"; then
+                NOTES+=("pactl failed: audio streams not checked")
+                return
+            fi
+            while IFS=$'\t' read -r client desc; do
+                [[ -n "$client" && "$client" != - ]] || continue
+                LOCK_BLOCKS+=("audio $label ($AUDIO_INHIBIT): $desc")
+            done <<< "$out"
+        done
+        return
+    fi
+    [[ -n "$XIH_AUDIO" ]] || return 0
+    if ! out="$(uncorked sink-inputs)"; then
+        NOTES+=("pactl failed: audio streams not checked")
+        return
+    fi
+    while IFS=$'\t' read -r client desc; do
+        [[ -n "$desc" ]] || continue
+        LOCK_BLOCKS+=("audio playback (xidlehook --not-when-audio): $desc")
+    done <<< "$out"
+}
+
+short_title() {
+    if [[ ${#1} -gt $TITLE_MAX ]]; then printf '%s…' "${1:0:TITLE_MAX}"; else printf '%s' "$1"; fi
+}
+
+check_sway_windows() {
+    local tree inhibit app id title
+    if ! tree="$(swaymsg -t get_tree 2>&1)"; then
+        NOTES+=("swaymsg failed, windows not checked: $tree")
+        return
+    fi
+    while IFS=$'\t' read -r inhibit app id title; do
+        [[ -n "$inhibit" ]] || continue
+        title="window $id \"$(short_title "$title")\""
+        if [[ "$inhibit" == true && "$app" == enabled ]]; then
+            LOCK_BLOCKS+=("$title: the application inhibits idle")
+        elif [[ "$inhibit" == true ]]; then
+            LOCK_BLOCKS+=("$title: fullscreen (inhibit_idle fullscreen)")
+        elif [[ "$app" == enabled ]]; then
+            NOTES+=("$title: inhibits idle while visible (hidden now)")
+        fi
+    done < <(jq -r '.. | objects | select(has("inhibit_idle"))
+        | [(.inhibit_idle | tostring), (.idle_inhibitors.application // "none"),
+           ([.app_id, .window_properties.class, "?"] | map(select(. != null and . != "")) | first),
+           (.name // "")]
+        | @tsv' <<< "$tree")
+}
+
+check_x_windows() {
+    [[ -n "$XIH_FULLSCREEN" ]] || return 0
+    local tree class title
+    if ! tree="$(i3-msg -t get_tree 2>&1)"; then
+        NOTES+=("i3-msg failed, fullscreen windows not checked: $tree")
+        return
+    fi
+    while IFS=$'\t' read -r class title; do
+        [[ -n "$class" ]] || continue
+        LOCK_BLOCKS+=("window $class \"$(short_title "$title")\": fullscreen (xidlehook --not-when-fullscreen)")
+    done < <(jq -r '.. | objects | select((.window // null) != null and (.fullscreen_mode // 0) > 0)
+        | [([.window_properties.class, "?"] | map(select(. != null and . != "")) | first), (.name // "")]
+        | @tsv' <<< "$tree")
+}
+
+# A logind property's value, without its type and quotes.
+logind_prop() {
+    local out
+    out="$(busctl get-property "${LOGIND[@]}" "$1" 2>/dev/null)" || return 0
+    out="${out#* }"
+    out="${out#\"}"
+    printf '%s' "${out%\"}"
+}
+
+check_suspend() {
+    local can
+    can="$(busctl call "${LOGIND[@]}" CanSuspend 2>/dev/null)" || can='s "unknown"'
+    can="${can#* }" can="${can//\"/}"
+    [[ "$can" == yes ]] || SUSPEND_BLOCKS+=("logind CanSuspend is $can: systemctl suspend fails")
+}
+
+# logind's choice: docked first, then external power, then the default.
+check_lid() {
+    local setting why action
+    if [[ "$(logind_prop Docked)" == true ]]; then
+        setting=HandleLidSwitchDocked why="docked (an external display or a dock)"
+    elif [[ "$(logind_prop OnExternalPower)" == true ]]; then
+        setting=HandleLidSwitchExternalPower why="on external power"
+    else
+        setting=HandleLidSwitch why="on battery"
+    fi
+    action="$(logind_prop "$setting")"
+    [[ " $SLEEP_ACTIONS " == *" ${action:-none} "* ]] || LID_BLOCKS+=("$why: $setting=${action:-?}")
+}
+
+# group TITLE ITEMS...: a heading and its items, nothing without items.
+group() {
+    local title="$1" item
+    shift
+    [[ $# -gt 0 ]] || return 0
+    printf '\n%s\n' "$title"
+    for item in "$@"; do printf '  - %s\n' "$item"; done
+}
+
+report() {
+    scan_procs
+    detect_session
+    case "$SESSION" in
+        sway) echo "Session: sway (${WAYLAND_DISPLAY:-?})${ADOPTED:+, from $ADOPTED}" ;;
+        x)    echo "Session: X ($DISPLAY)${ADOPTED:+, from $ADOPTED}" ;;
+        xrdp) echo "Session: xrdp (${DISPLAY:-?})" ;;
+        none) echo "Session: none" ;;
+    esac
+    check_logind
+    case "$SESSION" in
+        sway) check_swayidle; check_audio; check_sway_windows ;;
+        x)    check_xidlehook; check_audio; check_x_windows ;;
+        xrdp) LOCK_BLOCKS+=("xrdp session: no idle daemon (idle-timeout starts none)") ;;
+    esac
+    check_suspend
+    check_lid
+
+    group "Blocks the idle lock and suspend:" ${LOCK_BLOCKS[@]+"${LOCK_BLOCKS[@]}"}
+    group "Blocks the idle suspend and pwr sleep:" ${SUSPEND_BLOCKS[@]+"${SUSPEND_BLOCKS[@]}"}
+    if [[ ${#LOCK_BLOCKS[@]} -eq 0 && ${#SUSPEND_BLOCKS[@]} -eq 0 ]]; then
+        printf '\nNothing blocks the idle lock or suspend now.\n'
+        echo "Input resets the idle time; to find a device that sends some: idle-why input"
+    fi
+    group "Lid close does not suspend:" ${LID_BLOCKS[@]+"${LID_BLOCKS[@]}"}
+    group "Notes:" ${NOTES[@]+"${NOTES[@]}"}
+}
+
+# Counts libinput's events per device ("-event4" starts a line of another
+# device than the line before; the time is the field "+1.234s").
+watch_input() {
+    local seconds="$1" out
+    command -v libinput >/dev/null || die "libinput not found (package libinput-utils)"
+    echo "Counting input events for $seconds s; touch nothing." >&2
+    out="$(timeout -s INT "$seconds" libinput debug-events 2>&1)" || true
+    grep -q DEVICE_ADDED <<< "$out" ||
+        die "libinput debug-events opened no device (the input group or root): $(tail -n 3 <<< "$out")"
+    awk -v skip="$INPUT_SKIP_S" -v seconds="$seconds" '
+        { dev = $1; sub(/^-/, "", dev) }
+        dev !~ /^event[0-9]+$/ { next }
+        $2 == "DEVICE_ADDED" {
+            name = ""
+            for (i = 3; i <= NF && $i !~ /^seat/; i++) name = name (name == "" ? "" : " ") $i
+            names[dev] = name
+            next
+        }
+        $2 == "DEVICE_REMOVED" { next }
+        {
+            t = -1
+            for (i = 3; i <= NF; i++) if ($i ~ /^\+[0-9.]+s$/) { t = substr($i, 2) + 0; break }
+            if (t >= 0 && t < skip) next
+            if (!(dev in count)) order[++n] = dev
+            count[dev]++
+            if (!((dev, $2) in types)) kinds[dev] = kinds[dev] (kinds[dev] == "" ? "" : " ") $2
+            types[dev, $2]++
+        }
+        END {
+            if (n == 0) {
+                printf "0\tNo input events in %s s: input does not keep the session awake.\n", seconds
+                exit
+            }
+            for (k = 1; k <= n; k++) {
+                d = order[k]
+                m = split(kinds[d], ks, " ")
+                line = ""
+                for (j = 1; j <= m; j++) line = line (j > 1 ? ", " : "") ks[j] " " types[d, ks[j]]
+                printf "%d\t%s %s: %d events (%s)\n", count[d], d, names[d], count[d], line
+            }
+        }' <<< "$out" | sort -s -t $'\t' -k1,1nr | cut -f2-
+}
+
+main() {
+    case "${1:-}" in
+        "")    report ;;
+        input)
+            [[ $# -le 2 ]] || usage
+            local seconds="${2:-$INPUT_SECONDS}"
+            [[ "$seconds" =~ $SECONDS_PATTERN ]] || usage
+            watch_input "$seconds" ;;
+        *)     usage ;;
+    esac
+}
+
+main "$@"

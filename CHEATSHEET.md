@@ -144,6 +144,7 @@ In X, xremap swaps the left Alt and Ctrl keys; in sway, the XKB option
 | `kb --console us` / `de` / `bone2` | In X: the session and the console |
 | `touchpad tap` / `click` / `toggle` | Tap to click / press to click (until logout) |
 | `caffeinate` / `caffeinate display` | No idle suspend (and no lock or blanking) until Ctrl-C |
+| `idle-why` / `idle-why input` | What keeps the session from locking or suspending / which input device sends events |
 | `smb` | Find SMB shares on the network, pick one, mount it at `~/mnt/<host>-<share>` |
 | `remmina` | Remote desktop (RDP, VNC, SSH) with saved connections |
 | `btop` | CPU, memory, disks, network, temperatures, battery |
@@ -177,6 +178,7 @@ same, except these:
 | `kanshi-save NAME` | Keep the monitor layout for these monitors; kanshi applies it when they connect |
 | `kb us` / `de` / `bone2` | Keyboard layout of the sway session (also after a reload) |
 | `caffeinate` / `caffeinate display` | No idle suspend (and no lock) until Ctrl-C; `pwr sleep` is refused meanwhile |
+| `idle-why` / `idle-why input` | What keeps sway from locking or suspending / which input device sends events |
 | `theme dark` / `light` / `toggle` | Also the sway colors and fuzzel, at once |
 | `swaytiles master` / `grid` / `default` / ... | Set the focused workspace's layout from a terminal (`default`: sway's own) |
 | `wdisplays` | Arrange monitors; save with `kanshi-save NAME` |

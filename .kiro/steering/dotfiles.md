@@ -41,7 +41,7 @@ Read before changes to `bootstrap.sh`, its tests, or any tool config. The
 | `.zshrc` | `~/.zshrc`, rendered copy (`##NEWHOME##`, `##NEWUSER##`) |
 | `.Xresources` | `~/.Xresources`, rendered copy (`##XFT_DPI##`) |
 | `.wezterm.lua`, `.xinitrc`, `.xprofile`, `.xsession`, `.Xmodmap`, `.config/{i3,i3status,xremap,picom,eww}`, `.config/autorandr/postswitch` (the file only: profiles are per machine), `.config/systemd/user/i3-session.target` | `$HOME`, links, Xorg only |
-| `bin/{kb,i3status-kb,pwr,theme,flightmode,touchpad,charge,caffeinate,fan,smb,input-restore,bar,pkill-display,term,xrdp-keys,syncthing-status,screenshot,ws-pick,dropdown,scratchpad,idle-timeout}` | `~/bin`, links, Xorg only |
+| `bin/{kb,i3status-kb,pwr,theme,flightmode,touchpad,charge,caffeinate,fan,smb,input-restore,bar,pkill-display,term,xrdp-keys,syncthing-status,screenshot,ws-pick,dropdown,scratchpad,idle-timeout,idle-why}` | `~/bin`, links, Xorg only |
 | `bin/fzf-cache` | `~/bin`, link, always |
 | `.lesskey` | `~/.lesskey`, link, always (`install_lesskey` in `link_dotfiles`); less < 582 also gets `~/.less` compiled by `lesskey` |
 | `bin/{pbcopy,pbpaste}` | `~/bin`, links, Linux (macOS has its own) |
@@ -258,7 +258,9 @@ New link or system file: install function, `check_link` or `cmp` check in
     does not read `/etc/firefox/pref` (tested); `defaults/pref` works.
     Values set in about:config win. In every session (outside the
     SWAYSOCK block): `general.autoScroll` true, `middlemouse.paste`
-    false (the user's choice). Test: `test/firefox-prefs/test.sh`
+    false (the user's choice), `media.webspeech.synth.enabled` false
+    (2026-12-06; Firefox's speech-dispatcher client starts only with it,
+    `SpeechDispatcherService::Init`; see `bin/idle-why`). Test: `test/firefox-prefs/test.sh`
     (Fedora 45 Firefox headless, a probe appended to the .cfg saves the
     values with `pref()` to prefs.js). The adaptive touchpad speed is a factor
     `(s+1)^2.38 * 0.95 + 0.05` (libinput 1.32): `pointer_accel 1` was 5
@@ -373,6 +375,21 @@ New link or system file: install function, `check_link` or `cmp` check in
     and `ldd`), no systemd unit; holds a logind idle lock (not Wayland), so
     it stays after a logout: sway-autostart stops the old one
     (`pkill-display -f`, the name is longer than `pgrep -x`'s 15 characters).
+    Patched (`patches/sway-audio-idle-inhibit-bus-per-inhibit.patch`,
+    `SWAY_AUDIO_IDLE_INHIBIT_PATCH`, stamp `<version>+bus-per-inhibit`;
+    2026-12-06): 0.2.0 opened its system bus connection at start and first
+    used it at the first stream; sd-bus authenticates only on use, so after
+    a minute or so (35 s worked, 65 s did not) logind's Inhibit failed with
+    `System.Error.ENOTCONN` (read from the core: `coredumpctl`, the
+    `sd_bus_error` at `rsp+0x20` in `Idle::block`) and it aborted. It died
+    so at the logins of 2026-11-22 and 11-28 and stayed gone (its output
+    goes to /dev/null). The patch is upstream pull request #49 (open),
+    ported to 0.2.0 (master also prints the error name): a connection per
+    inhibit, and a failure retries at the next audio event. Drop it once a
+    release has the fix. Test: `test/sway-audio-idle-inhibit-patch/test.sh`
+    (network, build deps, the host's system bus and logind: links the
+    patched and the unpatched `idle.cpp` into a program that inhibits 70 s
+    after its start; the unpatched one must abort).
   - eww is built with default features (X11 and Wayland in one binary;
     gtk-layer-shell dev package on every desktop distro). The stamp is
     `$EWW_REF+wayland`, so machines with the X11-only build rebuild once.
@@ -695,10 +712,11 @@ New link or system file: install function, `check_link` or `cmp` check in
   `test/xprofile/test.sh` (runs `.xprofile` with only stubs on PATH),
   `test/tmux-plugins/test.sh` (fake HOME, private tmux sockets; never the
   caller's server),
-  `test/idle-settings/test.sh`, `test/caffeinate/test.sh`, `test/eww/test.sh`,
+  `test/idle-settings/test.sh`, `test/caffeinate/test.sh`, `test/idle-why/test.sh`, `test/eww/test.sh`,
   `test/pkill-display/test.sh`, `test/i3-bar/test.sh`, `test/xrdp/test.sh`,
   `test/xrdp-conf/test.sh`, `test/syncthing-status/test.sh`, `test/screenshot/test.sh`,
   `test/sway-easyfocus-patch/test.sh` (network, cargo, gtk4 headers),
+  `test/sway-audio-idle-inhibit-patch/test.sh` (network, build deps, host system bus),
   `test/xwayland-satellite-patch/test.sh` (docker, network),
   `test/vmware-ungrab/test.sh` (docker for the X part),
   `test/thinkpad-fan/test.sh`, `test/lock-pam/test.sh` (docker),
@@ -1230,6 +1248,30 @@ New link or system file: install function, `check_link` or `cmp` check in
   binaries: `xidlehook-client --version` prints the crate name (`xidlehook
   0.10.0`), so verify.sh matches the version only; a missing client
   installs the crate again. autorandr runs before i3.
+- What blocks idle (2026-12-06): `bin/idle-why` (both desktops) lists
+  what keeps the session from locking or suspending, by what the daemon
+  obeys: this session's swayidle/xidlehook and its timeouts (read from
+  `/proc/<pid>/cmdline`, session by environ as `pkill-display`), logind
+  block inhibitors (`idle`: swayidle 1.9 turns off every timeout while
+  `BlockInhibited` has it, xidlehook ignores it; `sleep`: `systemctl
+  suspend` refused; `handle-lid-switch`), uncorked audio streams
+  (sway-audio-idle-inhibit 0.2.0: playback and recording with a client;
+  xidlehook `--not-when-audio`: playback only, any), windows (sway
+  `inhibit_idle` in the tree; X: any `fullscreen_mode` window, xidlehook
+  checks every window's `_NET_WM_STATE`), disabled xidlehook timers
+  (`xidlehook-client query`, Rust Debug output), `CanSuspend`, the lid
+  action (Docked, then external power). Without SWAYSOCK and DISPLAY
+  (ssh) it takes the session of the user's swayidle or xidlehook. `input
+  [SECONDS]` counts `libinput debug-events` per device (input group;
+  `timeout -s INT`; the first second is the starting Enter's key-up).
+  Found on the P14s (2026-12-06): Firefox started speech-dispatcher
+  (`--spawn`) at its start, and its fallback module `sd_dummy` kept an
+  uncorked, silent playback stream open for days, so a running
+  sway-audio-idle-inhibit never let the session lock; it ran only because
+  that stream's late start had crashed the inhibitor (see its patch).
+  Fixed with `media.webspeech.synth.enabled` false (`firefox/dotfiles.cfg`;
+  no read-aloud in Firefox). Test: `test/idle-why/test.sh` (stubs, fake
+  `/proc` through `IDLE_WHY_PROC`).
 - `pwr lock|sleep|hibernate|performance|balanced|battery|mode`. Modes use
   busctl `org.freedesktop.UPower.PowerProfiles` (tuned-ppd).
   `power-mode-auto` selects performance on AC and balanced on battery (not power-saver: unusably slow, the user, 2026-12-05), only
