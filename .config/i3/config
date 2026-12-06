@@ -258,12 +258,28 @@ bindsym $mod+Shift+k move scratchpad
 # enters the mode, where $mod+b / $mod+s go through the others; $mod+k
 # hides it and leaves, $mod+Return leaves and keeps it. No Escape binding:
 # the windows need it. A click elsewhere also leaves (scratchpad watch).
+# In the mode too: $mod+Shift+j closes the window (and leaves),
+# $mod+Shift+b/n/r/s moves it, $mod+Ctrl+b/n/r/s resizes it (Shift: smaller
+# steps).
 bindsym $mod+k exec --no-startup-id ~/bin/scratchpad toggle
 mode "scratchpad" {
     bindsym $mod+b exec --no-startup-id ~/bin/scratchpad prev
     bindsym $mod+s exec --no-startup-id ~/bin/scratchpad next
     bindsym $mod+k exec --no-startup-id ~/bin/scratchpad toggle
     bindsym $mod+Return mode default
+    bindsym $mod+Shift+j kill; mode default
+    bindsym $mod+Shift+b move left 50 px
+    bindsym $mod+Shift+n move down 50 px
+    bindsym $mod+Shift+r move up 50 px
+    bindsym $mod+Shift+s move right 50 px
+    bindsym $mod+Ctrl+b resize shrink width 50 px
+    bindsym $mod+Ctrl+n resize grow height 50 px
+    bindsym $mod+Ctrl+r resize shrink height 50 px
+    bindsym $mod+Ctrl+s resize grow width 50 px
+    bindsym $mod+Ctrl+Shift+b resize shrink width 10 px
+    bindsym $mod+Ctrl+Shift+n resize grow height 10 px
+    bindsym $mod+Ctrl+Shift+r resize shrink height 10 px
+    bindsym $mod+Ctrl+Shift+s resize grow width 10 px
 }
 
 # Quake-style terminal (bin/dropdown), shared by all workspaces: $mod +

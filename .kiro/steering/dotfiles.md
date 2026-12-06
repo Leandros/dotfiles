@@ -1153,6 +1153,9 @@ New link or system file: install function, `check_link` or `cmp` check in
   and hide the shown one (show first: hiding first focused a tiled
   window), `$mod+k` hides and leaves, `$mod+Return` leaves. No Escape
   binding (the user: the windows need it; unbound keys reach the window).
+  In the mode (2026-12-06): `$mod+Shift+j` kill (and leave),
+  `$mod+Shift+b/n/r/s` move 50 px, `$mod+Ctrl+b/n/r/s` resize 50 px
+  (with Shift 10 px; `$mod+Ctrl` moves the workspace in the default mode).
   `scratchpad watch` (started by toggle, one per session by flock, ends
   with the mode) leaves the mode on focus of another window or workspace.
   The dropdown is never one of them (plain `scratchpad show` cycled to
