@@ -658,7 +658,9 @@ New link or system file: install function, `check_link` or `cmp` check in
   musl, aarch64 glibc 2.18 build, macOS aarch64-apple-darwin; no man page or
   completion upstream). `git diff` uses it through the include (`diff.external`):
   `git log -p`/`git show` only with `--ext-diff`, a patch for `git apply`
-  needs `git diff --no-ext-diff`. lazygit (`AppData/Roaming/lazygit/config.yml`,
+  needs `git diff --no-ext-diff`. `git df` (alias `-c diff.external=difft
+  diff`) is difftastic even without the include; `git difftool` stays
+  `diff.tool` (p4merge). lazygit (`AppData/Roaming/lazygit/config.yml`,
   linked with devtools too) has `git.diffRenderers`: `extDiff` difft
   (`--background={{colorScheme}} --context={{diffContext}}`, side by side
   when the view is wide), then `rawGit` "default"; `|` cycles. lazygit's
@@ -875,7 +877,14 @@ New link or system file: install function, `check_link` or `cmp` check in
   binary (`dependencies_bin`), not its own download. The loop runs before
   Mason's first install finishes: the server starts from the next nvim.
 - Neogit is installed. Diffview is a Neogit dependency only; upstream has no
-  commits since 2024-06-13.
+  commits since 2024-06-13. Language servers stay on in diffviews
+  (2026-12-07): its `view_opened`/`view_enter` hooks ran `LspStop` and
+  turned diagnostics off for good (rust-analyzer gone until a restart).
+  Now an `LspAttach` autocmd (group `diffview_no_lsp`) detaches clients
+  from `diffview://` buffers: other revisions are `nowrite` (no client),
+  but the index buffer has buftype "" and got lua_ls. The working-tree
+  side is the real buffer and keeps its servers and diagnostics. The merge
+  tool keeps `disable_diagnostics`. Test: `test/nvim-diffview-lsp/test.sh`.
 - Headless tests: `nvim --headless +"luafile t.lua"` loads the full config.
   After bootstrap, `~/.config/nvim/init.lua` links to the `~/.dotfiles`
   clone, not the working repo; test working-repo edits with

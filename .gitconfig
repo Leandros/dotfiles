@@ -17,7 +17,8 @@
     st = status -sb
     co = checkout
     cod = checkout --detach
-    df = difftool
+    # difftastic, also where the include does not set diff.external.
+    df = -c diff.external=difft diff
     dc = diff --cached
     cp = cherry-pick
     mt = mergetool

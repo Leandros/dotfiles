@@ -352,32 +352,40 @@ check_devtools() {
     wait "$lspmux_pid" 2>/dev/null || true
 }
 
+# git with the user's ~/.gitconfig: run.sh points GIT_CONFIG_GLOBAL at a
+# file of its own (safe.directory for /src), which hides it.
+user_git() {
+    GIT_CONFIG_GLOBAL="$HOME/.gitconfig" git "$@"
+}
+
 # difftastic: git diff renders with difft through the include the devtools
 # link provides (.gitconfig names it; git skips a missing include).
 check_difftastic() {
     check_version difft "Difftastic $DIFFTASTIC_VERSION" difft --version
     check_link "$HOME/.config/git/difftastic.gitconfig" "$D/git/difftastic.gitconfig"
-    check_version "git diff.external" difft git config --get diff.external
+    check_version "git diff.external" difft user_git config --get diff.external
     local repo out
     repo="$(mktemp -d)"
-    git -C "$repo" init -q
+    user_git -C "$repo" init -q
     printf 'fn main() {}\n' > "$repo/a.rs"
-    git -C "$repo" add a.rs
+    user_git -C "$repo" add a.rs
     printf 'fn main() { let x = 1; }\n' > "$repo/a.rs"
     # difft names the file and its language in the header ("a.rs --- Rust").
-    out="$(git -C "$repo" diff 2>&1 || true)"
+    out="$(user_git -C "$repo" diff 2>&1 || true)"
     if [[ "$out" == *"a.rs --- "*"Rust"* ]]; then ok "git diff: difftastic"; else fail "git diff: $out"; fi
-    out="$(git -C "$repo" diff --no-ext-diff 2>&1 || true)"
+    out="$(user_git -C "$repo" df 2>&1 || true)"
+    if [[ "$out" == *"a.rs --- "*"Rust"* ]]; then ok "git df: difftastic"; else fail "git df: $out"; fi
+    out="$(user_git -C "$repo" diff --no-ext-diff 2>&1 || true)"
     if [[ "$out" == *"+fn main() { let x = 1; }"* ]]; then ok "git diff --no-ext-diff: a patch"; else fail "git diff --no-ext-diff: $out"; fi
     rm -rf "$repo"
 }
 
 check_no_devtools() {
     local path
-    if [[ -z "$(git config --get diff.external || true)" ]]; then
+    if [[ -z "$(user_git config --get diff.external || true)" ]]; then
         ok "no diff.external without devtools"
     else
-        fail "diff.external without devtools: $(git config --get diff.external)"
+        fail "diff.external without devtools: $(user_git config --get diff.external)"
     fi
     for path in /usr/local/bin/lazygit /usr/local/bin/gh /usr/local/share/zsh-completions/_gh \
         /usr/local/bin/difft "$HOME/.config/git/difftastic.gitconfig" \

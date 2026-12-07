@@ -4646,6 +4646,17 @@ local spec = {
       -- [c -> jump to next
       -- ]c -> jump to prev
       local actions = require("diffview.actions")
+      -- diffview:// buffers (other revisions, the index) are no files a
+      -- server can read, and the index buffer has buftype "", so
+      -- vim.lsp.enable attaches to it. The working-tree side is the real
+      -- buffer and keeps its servers.
+      vim.api.nvim_create_autocmd("LspAttach", {
+        group = vim.api.nvim_create_augroup("diffview_no_lsp", {}),
+        callback = function(args)
+          if not vim.api.nvim_buf_get_name(args.buf):match("^diffview://") then return end
+          vim.schedule(function() vim.lsp.buf_detach_client(args.buf, args.data.client_id) end)
+        end,
+      })
       require("diffview").setup({
         view = {
           merge_tool = {
@@ -4664,18 +4675,6 @@ local spec = {
             { "n", "g?", actions.help({ "view", "diff4" }), { desc = "Open the help panel" } },
             -- stylua: ignore end
           },
-        },
-        hooks = {
-          view_opened = function()
-            vim.g.diagnostics_active = false
-            vim.diagnostic.reset()
-            vim.cmd("LspStop")
-          end,
-          view_enter = function()
-            vim.g.diagnostics_active = false
-            vim.diagnostic.reset()
-            vim.cmd("LspStop")
-          end,
         },
       })
     end,
