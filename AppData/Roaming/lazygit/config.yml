@@ -32,3 +32,11 @@ customCommands:
       git commit --amend --no-edit --no-verify --date={{index .PromptResponses 0 | quote}} &&
       GIT_COMMITTER_DATE="$(git log -1 --format=%ad --date=raw)"
       git commit --amend --no-edit --no-verify
+git:
+  # `|` cycles: difftastic (side by side when the view is wide enough), then
+  # git's own diff. The staging view always shows git's.
+  diffRenderers:
+    - type: extDiff
+      command: difft --color=always --background={{colorScheme}} --context={{diffContext}}
+    - type: rawGit
+      name: default

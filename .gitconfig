@@ -157,3 +157,7 @@
 	defaultBranch = master
 [commit]
 	template = ~/.committemplate.txt
+[include]
+    # difftastic for `git diff` where bootstrap installed it (devtools); git
+    # skips a missing include.
+    path = ~/.config/git/difftastic.gitconfig

@@ -1,0 +1,6 @@
+# Included from ~/.gitconfig; bootstrap.sh links it with the devtools
+# category, which installs difftastic. Without it git would fail every diff.
+# `git log -p` and `git show` use it only with --ext-diff; a patch for
+# `git apply` needs `git diff --no-ext-diff`.
+[diff]
+    external = difft

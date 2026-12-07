@@ -246,6 +246,7 @@ check_devtools() {
     fi
     check_version lazygit "version=$LAZYGIT_VERSION" lazygit --version
     check_version gh "gh version $GH_VERSION" gh --version
+    check_difftastic
     if grep -q '^#compdef gh' /usr/local/share/zsh-completions/_gh 2>/dev/null; then
         ok "gh zsh completion"
     else
@@ -351,9 +352,35 @@ check_devtools() {
     wait "$lspmux_pid" 2>/dev/null || true
 }
 
+# difftastic: git diff renders with difft through the include the devtools
+# link provides (.gitconfig names it; git skips a missing include).
+check_difftastic() {
+    check_version difft "Difftastic $DIFFTASTIC_VERSION" difft --version
+    check_link "$HOME/.config/git/difftastic.gitconfig" "$D/git/difftastic.gitconfig"
+    check_version "git diff.external" difft git config --get diff.external
+    local repo out
+    repo="$(mktemp -d)"
+    git -C "$repo" init -q
+    printf 'fn main() {}\n' > "$repo/a.rs"
+    git -C "$repo" add a.rs
+    printf 'fn main() { let x = 1; }\n' > "$repo/a.rs"
+    # difft names the file and its language in the header ("a.rs --- Rust").
+    out="$(git -C "$repo" diff 2>&1 || true)"
+    if [[ "$out" == *"a.rs --- "*"Rust"* ]]; then ok "git diff: difftastic"; else fail "git diff: $out"; fi
+    out="$(git -C "$repo" diff --no-ext-diff 2>&1 || true)"
+    if [[ "$out" == *"+fn main() { let x = 1; }"* ]]; then ok "git diff --no-ext-diff: a patch"; else fail "git diff --no-ext-diff: $out"; fi
+    rm -rf "$repo"
+}
+
 check_no_devtools() {
     local path
+    if [[ -z "$(git config --get diff.external || true)" ]]; then
+        ok "no diff.external without devtools"
+    else
+        fail "diff.external without devtools: $(git config --get diff.external)"
+    fi
     for path in /usr/local/bin/lazygit /usr/local/bin/gh /usr/local/share/zsh-completions/_gh \
+        /usr/local/bin/difft "$HOME/.config/git/difftastic.gitconfig" \
         /usr/local/share/man/man1/gh.1 /usr/local/bin/direnv /usr/local/bin/lspmux \
         /usr/local/bin/just /usr/local/bin/typst /usr/local/bin/stylua \
         /usr/local/bin/aws /usr/local/aws-cli /usr/local/bin/tofu \

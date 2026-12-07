@@ -66,6 +66,8 @@ readonly YAZI_VERSION="26.9.1"
 readonly LAZYGIT_VERSION="0.66.1"
 # https://github.com/cli/cli/releases (devtools)
 readonly GH_VERSION="2.106.1"
+# https://github.com/Wilfred/difftastic/releases (devtools)
+readonly DIFFTASTIC_VERSION="0.72.0"
 # https://github.com/astral-sh/uv/releases
 readonly UV_VERSION="0.13.1"
 # https://github.com/sharkdp/fd/releases
@@ -548,7 +550,7 @@ category_selected() {
 
 category_label() {
     case "$1" in
-        devtools) echo "dev tools (lazygit, gh, direnv, just, typst, rust-analyzer, lspmux, codelldb)" ;;
+        devtools) echo "dev tools (lazygit, gh, difftastic, direnv, just, typst, rust-analyzer, lspmux, codelldb)" ;;
         desktop)
             if desktop_apps_only; then
                 echo "desktop apps (GNOME, no X11)"
@@ -1098,6 +1100,26 @@ install_gh() {
     "$PREFIX/bin/gh" completion -s zsh > "$WORK_DIR/_gh" || die "gh completion -s zsh failed"
     install_zsh_compl gh "$WORK_DIR/_gh"
     mark_current gh "$GH_VERSION"
+}
+
+# difftastic (difft): structural diffs. x86_64 has a static musl build,
+# aarch64 only a glibc one (glibc 2.18: also AL2). The link provides git's
+# diff.external through the include in .gitconfig, so `git diff` uses difft
+# only where it is installed.
+install_difftastic() {
+    if ! is_current difftastic "$DIFFTASTIC_VERSION" "$PREFIX/bin/difft"; then
+        local target="$RUST_TARGET_LINUX_MUSL"
+        if [[ "$OS" == "macos" ]]; then
+            target="aarch64-apple-darwin"
+        elif [[ "$ARCH" == aarch64 ]]; then
+            target="aarch64-unknown-linux-gnu"
+        fi
+        local dir
+        dir="$(fetch_unpack "$GITHUB/Wilfred/difftastic/releases/download/$DIFFTASTIC_VERSION/difft-$DIFFTASTIC_VERSION-$target.tar.gz")"
+        install_bin_from "$dir" difft
+        mark_current difftastic "$DIFFTASTIC_VERSION"
+    fi
+    link "$DOTFILES_DIR/git/difftastic.gitconfig" "$HOME/.config/git/difftastic.gitconfig"
 }
 
 install_uv() {
@@ -3470,6 +3492,7 @@ report() {
         print_version lazygit lazygit --version
         # sed reads all lines: with head, a SIGPIPE fails the pipe.
         print_version gh bash -c 'gh --version | sed -n 1p'
+        print_version difft bash -c 'difft --version | sed -n 1p'
         print_version direnv direnv version
         print_version just just --version
         print_version typst typst --version
@@ -3551,6 +3574,7 @@ run_all() {
     step yazi install_yazi
     category_step devtools lazygit install_lazygit
     category_step devtools gh install_gh
+    category_step devtools difftastic install_difftastic
     step uv install_uv
     step fd install_fd
     step dua install_dua

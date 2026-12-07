@@ -43,6 +43,7 @@ Read before changes to `bootstrap.sh`, its tests, or any tool config. The
 | `.wezterm.lua`, `.xinitrc`, `.xprofile`, `.xsession`, `.Xmodmap`, `.config/{i3,i3status,xremap,picom,eww}`, `.config/autorandr/postswitch` (the file only: profiles are per machine), `.config/systemd/user/i3-session.target` | `$HOME`, links, Xorg only |
 | `bin/{kb,i3status-kb,pwr,theme,flightmode,touchpad,charge,caffeinate,fan,smb,input-restore,bar,pkill-display,term,xrdp-keys,syncthing-status,screenshot,ws-pick,dropdown,scratchpad,idle-timeout,idle-why}` | `~/bin`, links, Xorg only |
 | `bin/fzf-cache` | `~/bin`, link, always |
+| `git/difftastic.gitconfig` | `~/.config/git/difftastic.gitconfig`, link, devtools (`install_difftastic`); `.gitconfig` includes it (git skips a missing include), so `diff.external = difft` only where difft is installed |
 | `.lesskey` | `~/.lesskey`, link, always (`install_lesskey` in `link_dotfiles`); less < 582 also gets `~/.less` compiled by `lesskey` |
 | `bin/{pbcopy,pbpaste}` | `~/bin`, links, Linux (macOS has its own) |
 | `.config/{sway,fuzzel,sway-easyfocus}`, `.config/systemd/user/sway-session.target`, `xkb` (as `~/.config/xkb`) | `$HOME`, links, desktop-wayland only |
@@ -91,7 +92,7 @@ Report, Main.
   steps. Env: `BOOTSTRAP_CATEGORIES`, `BOOTSTRAP_XORG=1` (adds `desktop`;
   the prompt still runs), `BOOTSTRAP_DPI_SCALE`, `BOOTSTRAP_NONINTERACTIVE=1`,
   `BOOTSTRAP_DOTFILES_REPO`, `BOOTSTRAP_DOTFILES_REF`.
-- Categories: `basic` always; `devtools` (lazygit, gh, direnv, just, typst, stylua, aws, tofu,
+- Categories: `basic` always; `devtools` (lazygit, gh, difftastic, direnv, just, typst, stylua, aws, tofu,
   rust-analyzer, lspmux, codelldb, KVM/libvirt), `desktop` (the Xorg/i3 desktop) and `desktop-wayland`
   (sway, Fedora 43+ only: `wayland_supported`) and `business` (Zoom, Tailscale; the
   desktop's distros, `xorg_supported || desktop_apps_only`, needs no desktop category) are
@@ -652,6 +653,19 @@ New link or system file: install function, `check_link` or `cmp` check in
   completion or page download once more. None for: lazygit, stylua, lspmux,
   tmux-fastcopy, tmux-flash, cliphist and the cargo desktop tools. verify.sh
   `check_docs`: the files, and compinit maps each command.
+- difftastic (`install_difftastic`, step `difftastic`, devtools;
+  2026-12-07): the release's `difft` (`DIFFTASTIC_VERSION`; x86_64 static
+  musl, aarch64 glibc 2.18 build, macOS aarch64-apple-darwin; no man page or
+  completion upstream). `git diff` uses it through the include (`diff.external`):
+  `git log -p`/`git show` only with `--ext-diff`, a patch for `git apply`
+  needs `git diff --no-ext-diff`. lazygit (`AppData/Roaming/lazygit/config.yml`,
+  linked with devtools too) has `git.diffRenderers`: `extDiff` difft
+  (`--background={{colorScheme}} --context={{diffContext}}`, side by side
+  when the view is wide), then `rawGit` "default"; `|` cycles. lazygit's
+  default renderer and staging view pass `--no-ext-diff` (checked with the
+  global `diff.external` set, lazygit 0.66.1 in tmux). verify.sh
+  `check_difftastic` (a Rust change: difft's `a.rs --- Rust` header) and
+  no `diff.external` without devtools.
 - gh (`install_gh`, step `gh`, devtools; 2026-12-04): the release archive
   (`GH_VERSION`; static Go binary, also AL2; `macOS_arm64.zip` on macOS),
   its man pages into `$PREFIX/share/man/man1` (`gh.1` and `gh-*.1` of the
