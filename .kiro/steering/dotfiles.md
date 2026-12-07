@@ -660,12 +660,11 @@ New link or system file: install function, `check_link` or `cmp` check in
   `git log -p`/`git show` only with `--ext-diff`, a patch for `git apply`
   needs `git diff --no-ext-diff`. `git df` (alias `-c diff.external=difft
   diff`) is difftastic even without the include; `git difftool` stays
-  `diff.tool` (p4merge). lazygit (`AppData/Roaming/lazygit/config.yml`,
-  linked with devtools too) has `git.diffRenderers`: `extDiff` difft
-  (`--background={{colorScheme}} --context={{diffContext}}`, side by side
-  when the view is wide), then `rawGit` "default"; `|` cycles. lazygit's
-  default renderer and staging view pass `--no-ext-diff` (checked with the
-  global `diff.external` set, lazygit 0.66.1 in tmux). verify.sh
+  `diff.tool` (p4merge). lazygit has no difft renderer (the user's choice, 2026-12-07: difftastic
+  sizes its columns to the content, so the split moved from file to file;
+  lazygit gives it the pane's width through a pty, `COLUMNS`). Without
+  `git.diffRenderers` lazygit still shows git's diff with the global
+  `diff.external` set (checked in tmux). verify.sh
   `check_difftastic` (a Rust change: difft's `a.rs --- Rust` header) and
   no `diff.external` without devtools.
 - gh (`install_gh`, step `gh`, devtools; 2026-12-04): the release archive
