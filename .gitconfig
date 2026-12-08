@@ -1,6 +1,6 @@
 [user]
     name = Arvid Gerstmann
-    email = dev@arvid-g.de
+    email = gerstarv@amazon.co.uk
 [color]
     ui = auto
 [credential]
@@ -146,6 +146,9 @@
 [push]
     default = simple
 	autoSetupRemote = true
+[stash]
+    # stsh and staash stash untracked files too; show lists them.
+    showIncludeUntracked = true
 [filter "lfs"]
     smudge = git-lfs smudge -- %f
     process = git-lfs filter-process

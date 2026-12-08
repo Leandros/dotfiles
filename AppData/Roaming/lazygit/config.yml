@@ -32,3 +32,8 @@ customCommands:
       git commit --amend --no-edit --no-verify --date={{index .PromptResponses 0 | quote}} &&
       GIT_COMMITTER_DATE="$(git log -1 --format=%ad --date=raw)"
       git commit --amend --no-edit --no-verify
+git:
+  # A conflicted file without conflict markers counts as resolved, and
+  # binary files have none: lazygit staged a conflicted one at once, with
+  # the new base's version, so the replayed commit's change was dropped.
+  autoStageResolvedConflicts: false

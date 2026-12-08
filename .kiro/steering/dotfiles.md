@@ -664,7 +664,10 @@ New link or system file: install function, `check_link` or `cmp` check in
   sizes its columns to the content, so the split moved from file to file;
   lazygit gives it the pane's width through a pty, `COLUMNS`). Without
   `git.diffRenderers` lazygit still shows git's diff with the global
-  `diff.external` set (checked in tmux). verify.sh
+  `diff.external` set (checked in tmux). lazygit's
+  `git.autoStageResolvedConflicts: false` (2026-12-08): it staged a binary
+  conflict at once (no markers), with the new base's version, so the
+  replayed commit's change was dropped. verify.sh
   `check_difftastic` (a Rust change: difft's `a.rs --- Rust` header) and
   no `diff.external` without devtools.
 - gh (`install_gh`, step `gh`, devtools; 2026-12-04): the release archive
