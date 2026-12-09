@@ -2086,6 +2086,33 @@ local spec = {
     config = function()
       local cmp = require("cmp")
 
+      -- With SelectBehavior.Insert, nvim-cmp writes the selected item through
+      -- feedkeys and drops a write that comes while one is pending
+      -- (custom_entries_view._insert): after quick Tabs the buffer showed one
+      -- item and Enter took another. Write the latest selection once the
+      -- pending write is done.
+      local CMP_INSERT_RETRY_MS = 5
+      local cmp_insert_mt = getmetatable(require("cmp.view.custom_entries_view")._insert)
+      local cmp_insert = cmp_insert_mt.__call
+      local queued_view = nil
+      cmp_insert_mt.__call = function(this, view, word)
+        if not this.pending then return cmp_insert(this, view, word) end
+
+        local flush_scheduled = queued_view ~= nil
+        queued_view = view
+        if flush_scheduled then return end
+
+        local function flush()
+          if this.pending then return vim.defer_fn(flush, CMP_INSERT_RETRY_MS) end
+          local v = queued_view
+          queued_view = nil
+          -- Confirmed or closed meanwhile: the buffer has its final text.
+          if not v:visible() then return end
+          local entry = v:get_selected_entry()
+          cmp_insert(this, v, entry and entry:get_vim_item(v.offset).word or v.prefix)
+        end
+        vim.defer_fn(flush, CMP_INSERT_RETRY_MS)
+      end
       -- local function vsnip_complete()
       --   cmp.complete({
       --     config = {

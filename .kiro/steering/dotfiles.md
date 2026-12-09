@@ -878,6 +878,16 @@ New link or system file: install function, `check_link` or `cmp` check in
   enable loop starts every Mason server); typst-preview.nvim uses the same
   binary (`dependencies_bin`), not its own download. The loop runs before
   Mason's first install finishes: the server starts from the next nvim.
+- nvim-cmp (2026-12-08): Tab/S-Tab/C-n/C-r keep `SelectBehavior.Insert`
+  (the user's choice). cmp writes each selected item through feedkeys and
+  dropped a write that came while one was pending
+  (`custom_entries_view._insert`, `this.pending`; still so upstream in
+  2026-12): after quick Tabs the buffer showed one item and Enter inserted
+  another. The config replaces `_insert`'s metatable `__call`: a write while
+  one is pending is queued, and once it is done the current selection is
+  written (nothing when the menu closed: Enter confirmed). Check it on every
+  nvim-cmp bump. Test: `test/nvim-cmp-select/test.sh` (a stub source, two
+  Tabs in one typeahead; Tab Tab Enter in one).
 - Neogit is installed. Diffview is a Neogit dependency only; upstream has no
   commits since 2024-06-13. Language servers stay on in diffviews
   (2026-12-07): its `view_opened`/`view_enter` hooks ran `LspStop` and
