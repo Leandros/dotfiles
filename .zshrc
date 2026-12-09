@@ -28,6 +28,9 @@ export AWS_PAGER=""
 # if you wish to use IMDS set AWS_EC2_METADATA_DISABLED=false
 export AWS_EC2_METADATA_DISABLED=true
 export VIRTUAL_ENV_DISABLE_PROMPT=1
+# Claude Code: the classic renderer keeps the conversation in the
+# terminal's scrollback (tmux copy mode and search); fullscreen does not.
+export CLAUDE_CODE_DISABLE_ALTERNATE_SCREEN=1
 export TERRAFORM_BINARY_NAME=tofu
 export DOTNET_CLI_TELEMETRY_OPTOUT=1
 export DISABLE_TELEMETRY=1
