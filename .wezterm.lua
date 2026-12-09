@@ -1,6 +1,14 @@
 -- Pull in the wezterm API
 local wezterm = require 'wezterm'
 
+local function set_if_supported(config, key, value)
+  if not config.set_strict_mode then return false end -- no config_builder
+  config:set_strict_mode(true)
+  local ok = pcall(function() config[key] = value end)
+  config:set_strict_mode(false)
+  return ok
+end
+
 function TableConcat(t1,t2)
     for i=1,#t2 do
         t1[#t1+1] = t2[i]
@@ -40,6 +48,15 @@ config.window_frame = {
     },
     font_size = 14.0,
 }
+
+-- Increase the initial size to counter-act issue on Wayland
+-- <https://github.com/wezterm/wezterm/issues/6463>
+config.initial_cols = 240
+config.initial_rows = 80
+
+-- New since Dec 9, 2026 (nightly 20261209_051623_b3ad8bfe)
+set_if_supported(config, "mouse_scroll_factor", 1)
+set_if_supported(config, "mouse_scroll_alternate_buffer_emulation", "match-primary")
 
 -- Disable bell
 config.visual_bell = {
