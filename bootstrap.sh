@@ -3195,6 +3195,9 @@ link_wayland_dotfiles() {
     link "$d/.config/rio" "$HOME/.config/rio"
     # feh: images fit the window.
     link "$d/.config/feh" "$HOME/.config/feh"
+    # Proton Mail (installed by hand) through X11: Chromium's Wayland
+    # touchpad scrolling is far too fast. TryExec hides it without the app.
+    link "$d/applications/proton-mail.desktop" "$HOME/.local/share/applications/proton-mail.desktop"
     for name in kb i3status-kb pwr theme flightmode touchpad charge caffeinate fan smb bar \
         pkill-display term syncthing-status wm-msg ws-pick dropdown scratchpad idle-timeout idle-why screenshot sway-autostart kanshi-save clip-pick \
         vmware-ungrab; do

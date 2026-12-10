@@ -1,0 +1,14 @@
+[Desktop Entry]
+Name=Proton Mail
+Comment=Proton official desktop application for Proton Mail and Proton Calendar
+GenericName=Proton Mail
+# Through X11 (xwayland-satellite) in sway: Chromium's Wayland touchpad
+# scrolling is far too fast. Shadows the package's entry (same file ID):
+# compare with /usr/share/applications/proton-mail.desktop after updates.
+TryExec=proton-mail
+Exec=proton-mail --ozone-platform=x11 %U
+Icon=proton-mail
+Type=Application
+StartupNotify=true
+Categories=Network;Email;
+MimeType=x-scheme-handler/mailto;

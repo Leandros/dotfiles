@@ -805,6 +805,7 @@ check_wayland() {
     check_link "$HOME/.config/sway-easyfocus" "$D/.config/sway-easyfocus"
     check_link "$HOME/.config/systemd/user/sway-session.target" "$D/.config/systemd/user/sway-session.target"
     check_link "$HOME/.config/xkb" "$D/xkb"
+    check_link "$HOME/.local/share/applications/proton-mail.desktop" "$D/applications/proton-mail.desktop"
     check_lock_pam swaylock
     # lightdm runs these, so they are root copies, not links into the home.
     for pair in "sway-session:/usr/local/bin/sway-session:755" \
