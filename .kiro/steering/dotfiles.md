@@ -886,6 +886,14 @@ New link or system file: install function, `check_link` or `cmp` check in
   enable loop starts every Mason server); typst-preview.nvim uses the same
   binary (`dependencies_bin`), not its own download. The loop runs before
   Mason's first install finishes: the server starts from the next nvim.
+- Snippet placeholders and the clipboard (2026-12-08): vsnip selects
+  placeholders in Select mode; typing there deletes the selection into the
+  unnamed register, which `clipboard=unnamed,unnamedplus` makes the system
+  clipboard. A `ModeChanged` autocmd (group `select_keeps_clipboard`) sets
+  `clipboard` to "" while in Select mode and restores it on leaving, so the
+  placeholder goes to nvim's own register and `p` still pastes the
+  clipboard. Test: `test/nvim-snippet-clipboard/test.sh` (fake `g:clipboard`
+  with Lua functions, set with `--cmd` before the config).
 - nvim-cmp (2026-12-08): Tab/S-Tab/C-n/C-r keep `SelectBehavior.Insert`
   (the user's choice). cmp writes each selected item through feedkeys and
   dropped a write that came while one was pending

@@ -94,6 +94,24 @@ else
   vim.opt.clipboard:append("unnamed")
 end
 
+-- Typing in Select mode (snippet placeholders) deletes the selection into
+-- the unnamed register, which 'clipboard' makes the system clipboard. Off
+-- in Select mode, the deleted placeholder stays in nvim's own register.
+local clipboard_outside_select = nil
+vim.api.nvim_create_autocmd("ModeChanged", {
+  group = vim.api.nvim_create_augroup("select_keeps_clipboard", {}),
+  callback = function()
+    local is_select = vim.v.event.new_mode:sub(1, 1) == "s"
+    if is_select and clipboard_outside_select == nil then
+      clipboard_outside_select = vim.o.clipboard
+      vim.o.clipboard = ""
+      return
+    end
+    if is_select or clipboard_outside_select == nil then return end
+    vim.o.clipboard = clipboard_outside_select
+    clipboard_outside_select = nil
+  end,
+})
 -- Recently vim (nvim > 0.5.0) can merge signcolumn and number column into one
 vim.o.signcolumn = "number"
 
