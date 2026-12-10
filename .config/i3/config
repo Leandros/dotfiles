@@ -259,6 +259,7 @@ bindsym $mod+Shift+k move scratchpad
 # hides it and leaves, $mod+Return leaves and keeps it. No Escape binding:
 # the windows need it. A click elsewhere also leaves (scratchpad watch).
 # In the mode too: $mod+Shift+j closes the window (and leaves),
+# $mod+Shift+space tiles it, out of the scratchpad (and leaves),
 # $mod+Shift+b/n/r/s moves it, $mod+Ctrl+b/n/r/s resizes it (Shift: smaller
 # steps).
 bindsym $mod+k exec --no-startup-id ~/bin/scratchpad toggle
@@ -268,6 +269,8 @@ mode "scratchpad" {
     bindsym $mod+k exec --no-startup-id ~/bin/scratchpad toggle
     bindsym $mod+Return mode default
     bindsym $mod+Shift+j kill; mode default
+    # Tiles the window: out of the scratchpad.
+    bindsym $mod+Shift+space floating toggle; mode default
     bindsym $mod+Shift+b move left 50 px
     bindsym $mod+Shift+n move down 50 px
     bindsym $mod+Shift+r move up 50 px

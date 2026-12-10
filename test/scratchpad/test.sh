@@ -6,7 +6,8 @@
 # or hides the shown one and leaves it; next/prev swap the shown window
 # for the next one by id; the dropdown terminal is never one of them.
 # watch leaves the mode when the focus goes to another window or
-# workspace, and ends with the mode.
+# workspace, and ends with the mode. The i3 and sway configs' mode takes
+# the shown window out of the scratchpad with $mod+Shift+space.
 #
 # Usage: test/scratchpad/test.sh
 #
@@ -169,7 +170,24 @@ watch_tests() {
     expect "watch: other window events ignored" "" "$(calls)"
 }
 
+# floating toggle tiles the shown window, which takes it out of the
+# scratchpad (i3 and sway); the mode ends with it.
+config_tests() {
+    # shellcheck disable=SC2016 # the config line as written
+    local config body want='bindsym $mod+Shift+space floating toggle; mode default'
+    for config in .config/i3/config .config/sway/config; do
+        # Captured first: grep -q ends a pipe early (SIGPIPE under pipefail).
+        body="$(sed -n '/^mode "scratchpad" {/,/^}/p' "$HERE/../../$config")"
+        if grep -qxF "    $want" <<< "$body"; then
+            ok "$config: \$mod+Shift+space takes the window out (scratchpad mode)"
+        else
+            fail "$config: scratchpad mode has no '$want'"
+        fi
+    done
+}
+
 main() {
+    config_tests
     write_stubs
     toggle_tests
     watch_tests

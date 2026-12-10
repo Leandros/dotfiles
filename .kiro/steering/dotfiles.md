@@ -1224,6 +1224,8 @@ New link or system file: install function, `check_link` or `cmp` check in
   window), `$mod+k` hides and leaves, `$mod+Return` leaves. No Escape
   binding (the user: the windows need it; unbound keys reach the window).
   In the mode (2026-12-06): `$mod+Shift+j` kill (and leave),
+  `$mod+Shift+space` `floating toggle` (2026-12-10: tiles the window, which
+  takes it out of the scratchpad; and leave),
   `$mod+Shift+b/n/r/s` move 50 px, `$mod+Ctrl+b/n/r/s` resize 50 px
   (with Shift 10 px; `$mod+Ctrl` moves the workspace in the default mode).
   `scratchpad watch` (started by toggle, one per session by flock, ends
