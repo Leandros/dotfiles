@@ -136,7 +136,7 @@ fi
 # touchpad has the custom curve: pointer_accel would not apply.
 block() { sed -n "/^input type:$1 {/,/^}/s/^\s*$2 //p" "$CONFIG"; }
 expect "touchpad: no pointer_accel" "" "$(block touchpad pointer_accel)"
-expect "touchpad scroll_factor" "0.1" "$(block touchpad scroll_factor)"
+expect "touchpad scroll_factor" "0.3" "$(block touchpad scroll_factor)"
 # Mice: a custom curve (test/mouse-accel/test.sh checks its points).
 expect "pointer accel_profile" "custom" "$(block pointer accel_profile)"
 expect "pointer scroll_factor" "0.5" "$(block pointer scroll_factor)"

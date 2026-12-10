@@ -2,7 +2,7 @@
 #
 # Firefox's scroll and swipe prefs for sway (firefox/): bootstrap installs
 # an autoconfig file that sets them only when Firefox starts in sway
-# (SWAYSOCK set), where the touchpad's scroll_factor is 0.1, and the
+# (SWAYSOCK set), where the touchpad's scroll_factor is 0.3, and the
 # middle-button and speech synthesis prefs in every session. Runs Fedora
 # 45's Firefox headless with the files at bootstrap's paths, once with and
 # once without SWAYSOCK, and reads the prefs it ended up with.
@@ -66,10 +66,10 @@ main() {
         fail "bootstrap.sh: no paths for autoconfig.js and dotfiles.cfg"
     fi
 
-    want="mousewheel.default.delta_multiplier_y=500 widget.swipe.page-size=8.0 widget.swipe.pixel-size=220.0 general.autoScroll=true middlemouse.paste=false media.webspeech.synth.enabled=false"
+    want="mousewheel.default.delta_multiplier_y=167 widget.swipe.page-size=24.0 widget.swipe.pixel-size=660.0 general.autoScroll=true middlemouse.paste=false media.webspeech.synth.enabled=false"
     got="$(sed -n 's/^sway: //p' <<< "$out")"
     [[ -n "$got" ]] || printf '%s\n' "$out"
-    expect "sway: scroll 500, swipe 8 / 220, autoscroll, no middle-click paste, no speech synthesis" "$want" "$got"
+    expect "sway: scroll 167, swipe 24 / 660, autoscroll, no middle-click paste, no speech synthesis" "$want" "$got"
 
     want="mousewheel.default.delta_multiplier_y=100 widget.swipe.page-size=40.0 widget.swipe.pixel-size=1100.0 general.autoScroll=true middlemouse.paste=false media.webspeech.synth.enabled=false"
     got="$(sed -n 's/^other: //p' <<< "$out")"

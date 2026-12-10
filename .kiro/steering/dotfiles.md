@@ -249,12 +249,16 @@ New link or system file: install function, `check_link` or `cmp` check in
     config, but a later runtime `swaymsg input type:pointer` overrides
     them; libinput scales the TrackPoint's whole curve by
     `speed_factor(s)`, filter-trackpoint.c), both
-    `scroll_factor 0.5` (touchpad 0.1 since 2026-11-17: Proton Mail
-    (Electron) and wezterm scrolled too fast). Firefox: autoconfig
+    `scroll_factor 0.5` (touchpad 0.1 from 2026-11-17: Proton Mail
+    (Electron) and wezterm scrolled too fast; 0.3 since 2026-12-10: GTK
+    apps (Papers, its kinetic scrolling) were very slow at 0.1 and have no
+    multiplier of their own; the apps below were scaled to keep their
+    touchpad speed). Firefox: autoconfig
     (`firefox/dotfiles.cfg`, sandboxed, `getenv("SWAYSOCK")`) sets
     `defaultPref`s only in sway: `mousewheel.default.delta_multiplier_y`
-    500, `widget.swipe.page-size` "8.0" and `pixel-size` "220.0" (5x, for
-    0.5 -> 0.1; float prefs are strings in Firefox's store, a number makes
+    167, `widget.swipe.page-size` "24.0" and `pixel-size` "660.0" (5/3x
+    and 0.6 of the defaults, for 0.5 -> 0.3; the multiplier also applies
+    to mice; float prefs are strings in Firefox's store, a number makes
     an int pref). No profile in the repo (personal data). Fedora's Firefox
     does not read `/etc/firefox/pref` (tested); `defaults/pref` works.
     Values set in about:config win. In every session (outside the
@@ -448,7 +452,8 @@ New link or system file: install function, `check_link` or `cmp` check in
   desktop). Themes match `.wezterm.lua` (dark brights = normal colors, except
   bright black: base01, since 2026-11-26; base02 on the background was
   1.2:1 and zsh fast-syntax-highlighting draws comments bold black).
-  `mouse-scroll-multiplier precision:5` for sway's scroll_factor 0.1.
+  `mouse-scroll-multiplier precision:1.67` for sway's touchpad
+  scroll_factor 0.3 (precision: pixel deltas only).
   `ghostty --version` prints several lines: report reads the stamp.
   Test: `test/ghostty/test.sh` (copr in fedora:45, `+validate-config`,
   `+list-keybinds`, which shows opt as alt; themes against the Lua).
@@ -484,8 +489,11 @@ New link or system file: install function, `check_link` or `cmp` check in
   QuickSelect). `decorations = "Full"` (2026-11-24): "None" asked sway
   for client-side decorations, so a floating Alacritty (the scratchpad)
   had no border (`border csd`); tiled ones get sway's anyway.
-  `[scrolling] multiplier = 5` in linux.toml (sway's scroll_factor:
-  touchpad 0.1, mice 0.5; one multiplier for both, default 3). Alacritty
+  `[scrolling] multiplier = 8` in linux.toml (sway's scroll_factor:
+  touchpad 0.3, mice 0.5; one multiplier for both, an integer, default 3;
+  25 at touchpad 0.1). wezterm: `mouse_scroll_factor 0.33` (nightlies
+  from 2026-12-09; wheel and touchpad; `set_if_supported` in
+  `.wezterm.lua` skips it on older builds). Alacritty
   0.17 ignores the multiplier in mouse mode (Claude Code, nvim, less read
   the wheel), so a touchpad swipe there gave a report or two:
   `patches/alacritty-touchpad-scroll.patch` (`ALACRITTY_PATCH`, stamp

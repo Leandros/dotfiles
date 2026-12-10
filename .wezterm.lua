@@ -55,7 +55,9 @@ config.initial_cols = 240
 config.initial_rows = 80
 
 -- New since Dec 9, 2026 (nightly 20261209_051623_b3ad8bfe)
-set_if_supported(config, "mouse_scroll_factor", 1)
+-- sway's touchpad scroll_factor went from 0.1 to 0.3: a third keeps the
+-- touchpad speed (it applies to mouse wheels too).
+set_if_supported(config, "mouse_scroll_factor", 0.33)
 set_if_supported(config, "mouse_scroll_alternate_buffer_emulation", "match-primary")
 
 -- Disable bell

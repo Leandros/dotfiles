@@ -62,9 +62,9 @@ input type:touchpad {
     accel_profile custom
     pointer_accel_custom 0.5 0.0 0.432 1.336 2.717 4.582 6.825 9.095 11.364 13.633 15.903 18.172 20.441 22.591 24.553 26.369 28.068 29.670 31.190 32.639 34.027 35.360 36.644 37.886 39.087 40.253 41.386 42.489 43.564 44.613 45.638 46.640 47.621 48.583
     # Chromium/Electron (Proton Mail) and terminals scrolled too fast at
-    # 0.5; Firefox makes up for it with mousewheel.default.delta_multiplier_y
-    # 500 in about:config.
-    scroll_factor 0.1
+    # 0.5, GTK apps (Papers) too slow at 0.1. Firefox (firefox/dotfiles.cfg),
+    # Alacritty, ghostty and wezterm scale it up to their own speed.
+    scroll_factor 0.3
 }
 
 # Mice: 15 % slower than libinput's adaptive curve at pointer_accel -0.27

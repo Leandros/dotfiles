@@ -144,8 +144,8 @@ if linux["window"]["decorations"] == "Full":
     ok("window decorations from i3 and sway (Full)")
 else:
     fail("decorations")
-if linux.get("scrolling", {}).get("multiplier") == 5:
-    ok("scroll multiplier 5 (sway's scroll_factor)")
+if linux.get("scrolling", {}).get("multiplier") == 8:
+    ok("scroll multiplier 8 (sway's scroll_factor)")
 else:
     fail(f"scrolling: {linux.get('scrolling')}")
 
