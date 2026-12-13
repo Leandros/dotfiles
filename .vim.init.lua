@@ -2149,6 +2149,17 @@ local spec = {
 
       local feedkey = function(key, mode) vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes(key, true, true, true), mode, true) end
 
+      -- Where <C-j> closed the menu. A <Tab> there inserts a tab instead of
+      -- opening the menu again; any edit, move or InsertLeave ends that.
+      local dismissed_at = nil
+      local edit_position = function()
+        return { vim.api.nvim_get_current_buf(), vim.api.nvim_buf_get_changedtick(0), vim.api.nvim_win_get_cursor(0) }
+      end
+      vim.api.nvim_create_autocmd("InsertLeave", {
+        group = vim.api.nvim_create_augroup("cmp_dismissed", {}),
+        callback = function() dismissed_at = nil end,
+      })
+
       --local selectopts = { behavior = cmp.SelectBehavior.Select }
       local selectopts = { behavior = cmp.SelectBehavior.Insert }
 
@@ -2205,7 +2216,7 @@ local spec = {
               cmp.select_next_item(selectopts)
             elseif vim.fn["vsnip#available"](1) == 1 then
               feedkey("<Plug>(vsnip-expand-or-jump)", "")
-            elseif has_words_before() then
+            elseif has_words_before() and not vim.deep_equal(dismissed_at, edit_position()) then
               cmp.complete()
             else
               fallback() -- The fallback function sends a already mapped key. In this case, it's probably `<Tab>`.
@@ -2214,7 +2225,13 @@ local spec = {
 
           ["<C-,>"] = cmp.mapping.scroll_docs(-4),
           ["<C-.>"] = cmp.mapping.scroll_docs(4),
-          ["<C-j>"] = cmp.mapping.close(),
+          ["<C-j>"] = cmp.mapping(function(fallback)
+            if cmp.close() then
+              dismissed_at = edit_position()
+            else
+              fallback()
+            end
+          end, { "i" }),
           ["<CR>"] = function(fallback)
             if cmp.visible() and cmp.get_selected_entry() ~= nil then
               cmp.confirm({

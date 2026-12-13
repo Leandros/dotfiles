@@ -920,6 +920,10 @@ New link or system file: install function, `check_link` or `cmp` check in
   written (nothing when the menu closed: Enter confirmed). Check it on every
   nvim-cmp bump. Test: `test/nvim-cmp-select/test.sh` (a stub source, two
   Tabs in one typeahead; Tab Tab Enter in one).
+- nvim-cmp Tab after `<C-j>` (2026-12-13): `<C-j>` closes the menu and
+  stores buffer, changedtick and cursor; a Tab at that position inserts a
+  tab instead of calling `cmp.complete()` (a snippet jump or expansion still
+  goes first). Test: `test/nvim-cmp-dismiss/test.sh`.
 - Neogit is installed. Diffview is a Neogit dependency only; upstream has no
   commits since 2024-06-13. Language servers stay on in diffviews
   (2026-12-07): its `view_opened`/`view_enter` hooks ran `LspStop` and
