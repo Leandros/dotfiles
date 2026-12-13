@@ -789,7 +789,8 @@ reset_lazy_lock() {
     local lock="$DOTFILES_DIR/lazy-lock.json"
     git -C "$DOTFILES_DIR" diff --quiet HEAD -- lazy-lock.json && return
     mkdir -p "$BACKUP_DIR"
-    cp "$lock" "$BACKUP_DIR/lazy-lock.json"
+    # Keep the first copy of a run: later ones are only nvim's rewrites.
+    [[ -e "$BACKUP_DIR/lazy-lock.json" ]] || cp "$lock" "$BACKUP_DIR/lazy-lock.json"
     git -C "$DOTFILES_DIR" checkout -q HEAD -- lazy-lock.json
     log "reset lazy-lock.json (local copy in $BACKUP_DIR)"
 }
@@ -3442,12 +3443,20 @@ pin_lazy_nvim() {
 }
 
 setup_nvim_plugins() {
+    # An nvim started since the link step has rewritten the lockfile.
+    reset_lazy_lock
     pin_lazy_nvim
-    # Restores plugins to lazy-lock.json. The treesitter config blocks until
-    # all parsers are built when running headless.
+    # A start that installs missing plugins writes the installed commits of
+    # all plugins into the lockfile, and a restore in the same nvim then keeps
+    # the old ones. So install first, reset the lockfile, then restore. This
+    # start can fail: the config expects the new plugins.
+    nvim --headless +qa >/dev/null 2>&1 || true
+    reset_lazy_lock
     nvim --headless "+Lazy! restore" +qa >/dev/null 2>&1 || warn "nvim: plugin restore failed, run :Lazy restore"
-    # Restore can rewrite the lockfile; keep the repo clean so the next run
-    # is not blocked by "local changes".
+    # The treesitter config blocks until all parsers are built when running
+    # headless. In the nvim above it ran with the old nvim-treesitter.
+    nvim --headless +qa >/dev/null 2>&1 || warn "nvim: start failed, run nvim"
+    # Keep the repo clean so the next run is not blocked by "local changes".
     reset_lazy_lock
 }
 

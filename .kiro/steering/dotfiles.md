@@ -717,6 +717,16 @@ New link or system file: install function, `check_link` or `cmp` check in
   and then needs luarocks, which Fedora does not ship. `pin_lazy_nvim` checks
   out the lockfile's lazy.nvim before `Lazy! restore`, because nvim rewrites
   the lock at startup. Other plugins move with `Lazy! restore`.
+- `setup_nvim_plugins` (2026-12-13): an nvim start that installs a missing
+  plugin writes the installed commits of all plugins into `lazy-lock.json`
+  (a link into `~/.dotfiles`), and a restore then keeps the old commits. On
+  macOS nvim-treesitter stayed on `master` ("attempt to call field
+  'install'"). So: reset the lock, pin lazy.nvim, start nvim once (installs),
+  reset, restore, start once more (builds the parsers with the new
+  nvim-treesitter), reset. Test: `test/nvim-plugins/test.sh` (stub nvim).
+- macOS: `.zshrc` puts `/opt/homebrew/bin` before `/usr/local/bin`, so a
+  Homebrew neovim shadows bootstrap's. The pinned nvim-treesitter fails on
+  0.11 (`config.lua`: "attempt to index field 'list'").
 
 ## Tests
 
@@ -749,6 +759,7 @@ New link or system file: install function, `check_link` or `cmp` check in
   `test/thinkpad-fan/test.sh`, `test/lock-pam/test.sh` (docker),
   `test/autorandr-hook/test.sh`, `test/dropdown/test.sh`, `test/scratchpad/test.sh`,
   `test/input-restore/test.sh`,
+  `test/nvim-plugins/test.sh`,
   `test/tailscale/test.sh`, `test/mosh/test.sh`, `test/gnome-keyboard/test.sh`,
   `test/fetch/test.sh` (`fetch_unpack` must die on a failed download: it runs
   in `$(...)`, where `set -e` does not apply),
