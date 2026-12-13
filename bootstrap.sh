@@ -1344,6 +1344,9 @@ install_rust() {
 install_rust_analyzer() {
     export CARGO_HOME="$CARGO_HOME_DIR" RUSTUP_HOME="$RUSTUP_HOME_DIR"
     quiet "$CARGO_HOME_DIR/bin/rustup" component add --toolchain "$RUST_TOOLCHAIN" rust-analyzer rust-src llvm-tools
+    # rustup makes its proxies only when it installs or updates itself.
+    local proxy="$CARGO_HOME_DIR/bin/rust-analyzer"
+    [[ -e "$proxy" ]] || ln -sfn rustup "$proxy"
 }
 
 # nvim-treesitter (main) needs the CLI to build parsers.

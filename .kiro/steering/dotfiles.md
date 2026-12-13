@@ -703,6 +703,9 @@ New link or system file: install function, `check_link` or `cmp` check in
   `rust-analyzer` in `~/.cargo/bin` is a rustup proxy that runs the default
   toolchain's component; with another default it failed ("Unknown binary
   'rust-analyzer' in official toolchain").
+  `component add` does not bring back a missing proxy (macOS, 2026-12-13:
+  component installed, `rust-analyzer` not found), so `install_rust_analyzer`
+  links it to `rustup`. Test: `test/rust-analyzer/test.sh` (stub rustup).
 - rust-analyzer, rust-src and llvm-tools (devtools): rustup components of
   stable. Their builds need glibc 2.17 at most and run on AL2 (tested: analysis-stats in the
   AL2 image). A toolchain binary copied out of its toolchain fails: it loads
@@ -759,6 +762,7 @@ New link or system file: install function, `check_link` or `cmp` check in
   `test/thinkpad-fan/test.sh`, `test/lock-pam/test.sh` (docker),
   `test/autorandr-hook/test.sh`, `test/dropdown/test.sh`, `test/scratchpad/test.sh`,
   `test/input-restore/test.sh`,
+  `test/rust-analyzer/test.sh`,
   `test/nvim-plugins/test.sh`, `test/tmux-macos/test.sh`,
   `test/tailscale/test.sh`, `test/mosh/test.sh`, `test/gnome-keyboard/test.sh`,
   `test/fetch/test.sh` (`fetch_unpack` must die on a failed download: it runs
