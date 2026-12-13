@@ -13,6 +13,8 @@ end, 20000)
 
 local cmp = require("cmp")
 cmp.register_source("testwords", {
+  -- As tombi and lua_ls: the inserted tab (or spaces) asks for completion by itself.
+  get_trigger_characters = function() return { "\t", " " } end,
   complete = function(_, _, callback) callback({ { label = "alpha" }, { label = "alpine" } }) end,
 })
 vim.cmd("enew")
@@ -24,12 +26,21 @@ local steps = {
   { "al", "word" },
   { "<C-j>", "dismissed" },
   { "<Tab>", "tab" },
+  { "<Tab>", "second_tab" },
+  { "<BS>" },
+  { "<C-j>" },
   { "al" },
   { "<C-j>" },
   { "p", "typed" },
   { "<C-j>" },
   { "<Esc>a", "reentered" },
   { "<Tab>", "reentered_tab" },
+  { "<C-j>" },
+  { "<Esc>:set expandtab<CR>o" },
+  { "al" },
+  { "<C-j>" },
+  { "<Tab>", "spaces" },
+  { " ", "space_key" },
 }
 
 local function run(i)

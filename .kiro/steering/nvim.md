@@ -167,7 +167,10 @@ Topic file of the dotfiles steering; `dotfiles.md` has the workflow, bootstrap a
 - nvim-cmp Tab after `<C-j>` (2026-12-13): `<C-j>` closes the menu and
   stores buffer, changedtick and cursor; a Tab at that position inserts a
   tab instead of calling `cmp.complete()` (a snippet jump or expansion still
-  goes first). Test: `test/nvim-cmp-dismiss/test.sh`.
+  goes first). The insert runs with cmp suspended (`core:suspend`, as
+  nvim-cmp's own mappings do): tombi (Cargo.toml) has space as
+  trigger character, lua_ls tab and space, so the inserted tab opened the menu again. Test:
+  `test/nvim-cmp-dismiss/test.sh`.
 - Neogit is installed. Diffview is a Neogit dependency only; upstream has no
   commits since 2024-06-13. Language servers stay on in diffviews
   (2026-12-07): its `view_opened`/`view_enter` hooks ran `LspStop` and

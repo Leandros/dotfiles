@@ -2465,7 +2465,11 @@ local spec = {
             elseif has_words_before() and not vim.deep_equal(dismissed_at, edit_position()) then
               cmp.complete()
             else
+              -- Some servers (tombi, lua_ls) have tab or space as trigger character:
+              -- without the suspend, the inserted tab opens the menu.
+              local release = cmp.core:suspend()
               fallback() -- The fallback function sends a already mapped key. In this case, it's probably `<Tab>`.
+              vim.schedule(release)
             end
           end, { "i", "s" }),
 
