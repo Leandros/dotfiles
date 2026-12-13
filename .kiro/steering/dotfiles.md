@@ -759,7 +759,7 @@ New link or system file: install function, `check_link` or `cmp` check in
   `test/thinkpad-fan/test.sh`, `test/lock-pam/test.sh` (docker),
   `test/autorandr-hook/test.sh`, `test/dropdown/test.sh`, `test/scratchpad/test.sh`,
   `test/input-restore/test.sh`,
-  `test/nvim-plugins/test.sh`,
+  `test/nvim-plugins/test.sh`, `test/tmux-macos/test.sh`,
   `test/tailscale/test.sh`, `test/mosh/test.sh`, `test/gnome-keyboard/test.sh`,
   `test/fetch/test.sh` (`fetch_unpack` must die on a failed download: it runs
   in `$(...)`, where `set -e` does not apply),
@@ -1584,6 +1584,12 @@ New link or system file: install function, `check_link` or `cmp` check in
   ("Tmux Plugin Manager not configured"). Then it runs `source-file
   ~/.tmux.conf` in a running server, which loads new plugins. A failed
   install warns with tpm's output. Test: `test/tmux-plugins/test.sh`.
+- tmux on macOS (2026-12-13): copies go to `pbcopy` (`copy-command`, with
+  `copy-pipe` bindings; `@fastcopy-action` runs it after `load-buffer`, in
+  sequence: its window's end kills background jobs). OSC 52 alone failed:
+  Homebrew's tmux 3.4, ahead of `/usr/local/bin` in PATH, sends none. The
+  status bar has only the window list, `absolute-centre`. Test:
+  `test/tmux-macos/test.sh [tmux]` (stub pbcopy, private servers).
 - tmux-fastcopy (`prefix f`, replaces find-window): tpm plugin, binary from
   the GitHub release (`TMUX_FASTCOPY_VERSION`, static); the plugin falls back
   to `tmux-fastcopy` on PATH, else builds with Go at every start. Action
