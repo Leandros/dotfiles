@@ -1597,7 +1597,18 @@ New link or system file: install function, `check_link` or `cmp` check in
   sequence: its window's end kills background jobs). OSC 52 alone failed:
   Homebrew's tmux 3.4, ahead of `/usr/local/bin` in PATH, sends none. The
   status bar has only the window list, `absolute-centre`. Test:
-  `test/tmux-macos/test.sh [tmux]` (stub pbcopy, private servers).
+  `test/tmux-macos/test.sh [tmux]` (stub pbcopy, private servers; the
+  config of `TMUX_VERSION_MACOS`, and the tmux must be that version).
+- tmux 3.8a on macOS (2026-12-14): built with `--enable-jemalloc` (brew
+  jemalloc; 3.7c+ uses it there against a calloc bug, tmux issue 5385).
+  `warn_brew_tmux` warns while a Homebrew tmux exists: it comes first in
+  PATH and would read the 3.8a config. 3.8's built-in themes (`theme
+  detect`) draw RGB colours (messages darkgoldenrod, inactive borders
+  gray70, popups/menus/tree on gray15, tmux-flash's backdrop too); the
+  config sets `theme terminal` (ANSI, so Solarized) and the 3.4 defaults
+  of the grey styles and `fill-character`. 3.8 also binds `prefix g` (move
+  table, hidden by tmux-flash), `prefix T` (hidden by the theme toggle),
+  `prefix Tab`/`BTab` (switch-mode), `*` (floating pane), `@`.
 - tmux-fastcopy (`prefix f`, replaces find-window): tpm plugin, binary from
   the GitHub release (`TMUX_FASTCOPY_VERSION`, static); the plugin falls back
   to `tmux-fastcopy` on PATH, else builds with Go at every start. Action

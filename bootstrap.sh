@@ -49,7 +49,7 @@ readonly IDLE_SUSPEND_MINUTES=10
 readonly NVIM_VERSION="0.12.6"
 # https://github.com/tmux/tmux/releases
 readonly TMUX_VERSION_LINUX="3.5a"
-readonly TMUX_VERSION_MACOS="3.4"
+readonly TMUX_VERSION_MACOS="3.8a"
 # https://github.com/abhinav/tmux-fastcopy/releases
 readonly TMUX_FASTCOPY_VERSION="0.15.0"
 # https://github.com/Leandros/tmux-flash/releases
@@ -752,7 +752,7 @@ install_system_packages() {
             brew install -q \
                 autoconf automake pkg-config cmake \
                 git rsync tree wget curl gettext \
-                libevent ncurses readline utf8proc
+                libevent ncurses readline utf8proc jemalloc
             ;;
     esac
 }
@@ -879,9 +879,20 @@ tmux_version() {
     fi
 }
 
+# .zshrc puts /opt/homebrew/bin before /usr/local/bin: a Homebrew tmux runs
+# instead of this one, with a config for another version.
+warn_brew_tmux() {
+    [[ "$OS" == "macos" ]] || return 0
+    local brew_tmux
+    brew_tmux="$(brew --prefix)/bin/tmux"
+    [[ -x "$brew_tmux" ]] || return 0
+    warn "tmux: Homebrew's $brew_tmux ($("$brew_tmux" -V)) comes first in PATH, not $PREFIX/bin/tmux ($1); run: brew uninstall tmux"
+}
+
 install_tmux() {
     local version
     version="$(tmux_version)"
+    warn_brew_tmux "$version"
     is_current tmux "$version" "$PREFIX/bin/tmux" && return
 
     local configure_flags=() pkg_config_path="${PKG_CONFIG_PATH:-}"
@@ -890,8 +901,10 @@ install_tmux() {
         pkg_config_path="$PREFIX/lib/pkgconfig:$pkg_config_path"
     fi
     if [[ "$OS" == "macos" ]]; then
-        pkg_config_path="$(brew --prefix libevent)/lib/pkgconfig:$(brew --prefix ncurses)/lib/pkgconfig:$(brew --prefix utf8proc)/lib/pkgconfig:$pkg_config_path"
-        configure_flags+=(--enable-utf8proc)
+        pkg_config_path="$(brew --prefix libevent)/lib/pkgconfig:$(brew --prefix ncurses)/lib/pkgconfig:$(brew --prefix utf8proc)/lib/pkgconfig:$(brew --prefix jemalloc)/lib/pkgconfig:$pkg_config_path"
+        # jemalloc: tmux 3.7c+ uses it on macOS to avoid a calloc bug (tmux
+        # issue 5385); without it configure would quietly build without.
+        configure_flags+=(--enable-utf8proc --enable-jemalloc)
     fi
 
     local dir

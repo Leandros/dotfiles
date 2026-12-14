@@ -3,17 +3,21 @@
 # The macOS tmux config, in a private server whose client is a pane of a
 # second private server (never the caller's server or clipboard: pbcopy is a
 # stub). Copies must reach pbcopy: Homebrew's tmux 3.4 sends no OSC 52 at all.
-# The status bar shows only the window list, centered.
+# The status bar shows only the window list, centered. The config is the one
+# of TMUX_VERSION_MACOS in bootstrap.sh and must load in the tmux under test
+# without errors; its colours are the terminal's (Solarized), as before 3.8:
+# no RGB defaults from tmux's built-in themes.
 #
 # Usage: test/tmux-macos/test.sh [tmux binary]
 #
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-CONF="$HERE/../../tmux/tmux_macOS_3.4/.tmux.conf"
+VERSION="$(sed -n 's/^readonly TMUX_VERSION_MACOS="\(.*\)"$/\1/p' "$HERE/../../bootstrap.sh")"
+CONF="$HERE/../../tmux/tmux_macOS_$VERSION/.tmux.conf"
 TMUX_BIN="$(command -v "${1:-tmux}")"
 TMP="$(mktemp -d /tmp/tmux-macos.XXXXXX)"
-readonly CONF TMUX_BIN TMP WIDTH=120
+readonly VERSION CONF TMUX_BIN TMP WIDTH=120
 readonly COPIED="$TMP/copied" WORD="/tmp/some/file.txt"
 PLUGINS="$HOME/.tmux/plugins"
 readonly PLUGINS
@@ -26,6 +30,7 @@ outer() { "$TMUX_BIN" -L outer "$@"; }
 cleanup() {
     inner kill-server 2>/dev/null || true
     outer kill-server 2>/dev/null || true
+    "$TMUX_BIN" -L check kill-server 2>/dev/null || true
     rm -rf "$TMP"
 }
 trap cleanup EXIT
@@ -57,9 +62,20 @@ copied() { # waits up to 3 s for pbcopy, prints what it got
     echo "(nothing)"
 }
 
+check "tmux under test" "tmux $VERSION" "$("$TMUX_BIN" -V)"
+
+# The client gets a 256-colour TERM, as in WezTerm: tmux's built-in themes
+# use RGB colours only there.
 outer -f /dev/null new-session -d -x "$WIDTH" -y 30 \
-    "'$TMUX_BIN' -L inner -f '$CONF' new-session 'echo $WORD; exec sleep 120'"
+    "TERM=xterm-256color '$TMUX_BIN' -L inner -f '$CONF' new-session 'echo $WORD; exec sleep 120'"
 sleep 4
+
+# In a server of its own (the config unbinds prefix f; tpm binds it again):
+# errors come back on stderr. Without tpm, whose plugins may be missing here.
+grep -v 'tpm/tpm' "$CONF" > "$TMP/no-tpm.conf"
+"$TMUX_BIN" -L check -f /dev/null new-session -d
+check "config loads without errors" "" "$("$TMUX_BIN" -L check source-file "$TMP/no-tpm.conf" 2>&1)"
+"$TMUX_BIN" -L check kill-server
 
 for key in y Y Enter; do
     rm -f "$COPIED"
@@ -98,5 +114,26 @@ diff=$((left - right))
 check "status bar: only the windows" yes \
     "$([[ "$trimmed" == *"1: abcd"*"2: efgh" ]] && [[ "$trimmed" != *"$(hostname)"* ]] && ((${#trimmed} < 30)) && echo yes || echo "no: $line")"
 check "status bar: centered" yes "$( ((diff >= -2 && diff <= 2)) && echo yes || echo "no: $left left, $right right")"
+
+# Colours: the terminal's palette (Solarized), never RGB from tmux's themes.
+# Line 1 is the status bar, line 2 the pane borders (status top); the left
+# pane is active.
+inner split-window -h -d 'exec sleep 120'
+inner display-message -d 3000 "message"
+sleep 0.5
+screen="$(outer capture-pane -p -e)"
+status="$(sed -n 1p <<< "$screen")"
+borders="$(sed -n 2p <<< "$screen")"
+esc=$'\e'
+check "message: ANSI yellow" yes "$([[ "$status" == *"${esc}[43m"*message* ]] && echo yes || echo "no: $(cat -v <<< "$status")")"
+check "pane borders: no RGB or 256 colours" yes \
+    "$([[ "$borders" != *"${esc}[38;2;"* && "$borders" != *"${esc}[38;5;"* ]] && echo yes || echo "no: $(cat -v <<< "$borders")")"
+# tmux 3.8 options: defaults that use the built-in themes' greys.
+check "theme" terminal "$(inner show -sv theme 2>&1)"
+for option in pane-border-style popup-style popup-border-style menu-style menu-border-style \
+    tree-mode-border-style display-panes-border-style; do
+    check "$option" default "$(inner show -gwv "$option" 2>&1)"
+done
+check "fill-character" "" "$(inner show -gwv fill-character 2>&1)"
 
 exit "$FAILED"
