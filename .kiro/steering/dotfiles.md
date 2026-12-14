@@ -1621,7 +1621,8 @@ New link or system file: install function, `check_link` or `cmp` check in
   tmux-flash's backdrop too); both configs set `theme terminal` (ANSI, so
   Solarized) and the pre-3.8 defaults of the grey styles and
   `fill-character`. 3.8 also binds `prefix g` (move table, hidden by
-  tmux-flash), `prefix T` (hidden by the theme toggle), `prefix Tab`/`BTab`
+  tmux-flash; both configs bind it to `prefix F`, tests move a floating
+  pane with `F 4` / `F 1`), `prefix T` (hidden by the theme toggle), `prefix Tab`/`BTab`
   (switch-mode), `*` (floating pane), `@`. macOS only:
   `terminal-features ',xterm-256color:margins@'`. 3.8 uses DECSLRM
   margins on WezTerm (XTVERSION) to scroll and clear panes that are not

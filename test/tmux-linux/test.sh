@@ -104,6 +104,25 @@ outer send-keys 2
 sleep 0.5
 check "prefix q 2 selects pane 2" "$right" "$(inner display-message -p '#{pane_id}')"
 
+# prefix F: the table that moves and resizes floating panes (3.8 binds it to
+# prefix g, which is tmux-flash here). 4 moves the pane to the bottom right,
+# 1 to the top left.
+float="$(inner new-pane -P -F '#{pane_id}' 'exec sleep 120')"
+sleep 0.3
+outer send-keys C-e F
+sleep 0.3
+outer send-keys 4
+sleep 0.3
+read -r left4 top4 <<< "$(inner display-message -p -t "$float" '#{pane_left} #{pane_top}')"
+outer send-keys C-e F
+sleep 0.3
+outer send-keys 1
+sleep 0.3
+read -r left1 top1 <<< "$(inner display-message -p -t "$float" '#{pane_left} #{pane_top}')"
+check "prefix F 4 / 1 move the floating pane bottom right / top left" yes \
+    "$( ((left1 < left4 && top1 < top4 && left1 <= 2)) && echo yes || echo "no: 4 at $left4,$top4, 1 at $left1,$top1")"
+inner kill-pane -t "$float"
+
 # Colours: the terminal's palette (Solarized), never RGB from tmux's themes.
 # Line 1 is the status bar, line 2 the pane borders (status top).
 inner display-message -d 3000 "message"

@@ -226,6 +226,7 @@ The prefix is `Ctrl+e`. `Prefix x` means: press `Ctrl+e`, release, press `x`.
 | `Prefix arrow` | Same with arrow keys |
 | `Prefix B` / `N` / `R` / `S` | Resize by 10 to the left / down / up / right |
 | `Prefix q` | Show pane numbers until a key press; a digit selects |
+| `Prefix F` | Move a floating pane, then: `1`–`4` corners, arrows edge centres, `0` fill the window; `M-1`–`M-4` / `M-arrow` the same at half size; `,` / `.` menus |
 | `Prefix o` / `;` | Next / last pane |
 | `Prefix z` | Zoom on/off |
 | `Prefix {` / `}` | Swap with previous / next pane |
