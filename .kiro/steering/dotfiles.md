@@ -763,7 +763,7 @@ New link or system file: install function, `check_link` or `cmp` check in
   `test/autorandr-hook/test.sh`, `test/dropdown/test.sh`, `test/scratchpad/test.sh`,
   `test/input-restore/test.sh`,
   `test/rust-analyzer/test.sh`,
-  `test/nvim-plugins/test.sh`, `test/tmux-macos/test.sh`,
+  `test/nvim-plugins/test.sh`, `test/tmux-macos/test.sh`, `test/tmux-linux/test.sh`,
   `test/tailscale/test.sh`, `test/mosh/test.sh`, `test/gnome-keyboard/test.sh`,
   `test/fetch/test.sh` (`fetch_unpack` must die on a failed download: it runs
   in `$(...)`, where `set -e` does not apply),
@@ -1590,7 +1590,8 @@ New link or system file: install function, `check_link` or `cmp` check in
   private server (`env -u TMUX`, own `TMUX_TMPDIR`): tpm reads its plugin
   path from the server, and in a server without tpm loaded it aborted
   ("Tmux Plugin Manager not configured"). Then it runs `source-file
-  ~/.tmux.conf` in a running server, which loads new plugins. A failed
+  ~/.tmux.conf` in a running server of the same version, which loads new
+  plugins. A failed
   install warns with tpm's output. Test: `test/tmux-plugins/test.sh`.
 - tmux on macOS (2026-12-13): copies go to `pbcopy` (`copy-command`, with
   `copy-pipe` bindings; `@fastcopy-action` runs it after `load-buffer`, in
@@ -1599,16 +1600,27 @@ New link or system file: install function, `check_link` or `cmp` check in
   status bar has only the window list, `absolute-centre`. Test:
   `test/tmux-macos/test.sh [tmux]` (stub pbcopy, private servers; the
   config of `TMUX_VERSION_MACOS`, and the tmux must be that version).
-- tmux 3.8a on macOS (2026-12-14): built with `--enable-jemalloc` (brew
-  jemalloc; 3.7c+ uses it there against a calloc bug, tmux issue 5385).
-  `warn_brew_tmux` warns while a Homebrew tmux exists: it comes first in
-  PATH and would read the 3.8a config. 3.8's built-in themes (`theme
-  detect`) draw RGB colours (messages darkgoldenrod, inactive borders
-  gray70, popups/menus/tree on gray15, tmux-flash's backdrop too); the
-  config sets `theme terminal` (ANSI, so Solarized) and the 3.4 defaults
-  of the grey styles and `fill-character`. 3.8 also binds `prefix g` (move
-  table, hidden by tmux-flash), `prefix T` (hidden by the theme toggle),
-  `prefix Tab`/`BTab` (switch-mode), `*` (floating pane), `@`.
+- tmux 3.8a (2026-12-14, both `TMUX_VERSION_*`). macOS: built with
+  `--enable-jemalloc` (brew jemalloc; 3.7c+ uses it there against a calloc
+  bug, tmux issue 5385); `warn_brew_tmux` warns while a Homebrew tmux
+  exists: it comes first in PATH and would read the 3.8a config. 3.8's
+  built-in themes (`theme detect`) draw RGB colours (messages
+  darkgoldenrod, inactive borders gray70, popups/menus/tree on gray15,
+  tmux-flash's backdrop too); both configs set `theme terminal` (ANSI, so
+  Solarized) and the pre-3.8 defaults of the grey styles and
+  `fill-character`. 3.8 also binds `prefix g` (move table, hidden by
+  tmux-flash), `prefix T` (hidden by the theme toggle), `prefix Tab`/`BTab`
+  (switch-mode), `*` (floating pane), `@`. Linux: builds with bootstrap's
+  deps on every distro (AL2: gcc 7.3, its libevent 2.1.12, ncurses 6.0);
+  the Ms override still sends `ESC]52;c;`. display-panes is a mode now
+  (`panes-mode`); `prefix q` (`-d 0`) still waits for the number. vi copy
+  of a whole line no longer ends with a newline (3.5a copied one). The
+  client protocol is the same as 3.5a's (8): the new tmux reaches a server
+  started before the upgrade, which rejects the 3.8 options, so
+  `reload_tmux_conf` skips the reload when `#{version}` differs and warns
+  to restart the server. Test: `test/tmux-linux/test.sh [tmux]` (private
+  servers; OSC 52 from the client's output via `pipe-pane`, `prefix q`,
+  colours).
 - tmux-fastcopy (`prefix f`, replaces find-window): tpm plugin, binary from
   the GitHub release (`TMUX_FASTCOPY_VERSION`, static); the plugin falls back
   to `tmux-fastcopy` on PATH, else builds with Go at every start. Action

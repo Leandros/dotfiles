@@ -2,7 +2,9 @@
 #
 # Tests the tmux-plugins step of bootstrap.sh: tpm installs the plugins from
 # ~/.tmux.conf also inside a tmux server that did not load tpm, a running
-# server loads them, and a failed install shows tpm's output. Uses a fake
+# server loads them, a running server of another tmux version (bootstrap just
+# upgraded tmux) keeps its config with a warning to restart it, and a failed
+# install shows tpm's output. Uses a fake
 # HOME, a private tmux socket directory and a local plugin repository; tpm
 # comes from GitHub at TPM_REF.
 #
@@ -12,7 +14,8 @@ set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly BOOTSTRAP="$HERE/../../bootstrap.sh"
-TMP="$(mktemp -d)"
+# In /tmp: macOS limits socket paths to 104 bytes, and its mktemp -d is deep.
+TMP="$(mktemp -d /tmp/tmux-plugins.XXXXXX)"
 readonly TMP
 readonly SOCK_DIR="$TMP/sock"
 readonly FUNCS="$TMP/funcs.sh"
@@ -81,7 +84,8 @@ make_home "$home" "file://$PLUGIN_REPO"
 HOME="$home" ttmux -f /dev/null new-session -d -s user
 sock="$(ttmux display-message -p '#{socket_path}')"
 pid="$(ttmux display-message -p '#{pid}')"
-out="$(setup "$home" TMUX="$sock,$pid,0")" || true
+running="$(ttmux display-message -p '#{version}')"
+out="$(setup "$home" TMUX="$sock,$pid,0" OS=linux TMUX_VERSION_LINUX="$running")" || true
 if [[ -x "$home/.tmux/plugins/fake-plugin/fake.tmux" ]]; then
     ok "install inside a server without tpm"
 else
@@ -92,6 +96,21 @@ if [[ "$loaded" == "yes" ]]; then
     ok "running server loads the new plugin"
 else
     fail "running server did not load the plugin (@fake-loaded '$loaded'): $out"
+fi
+ttmux kill-server
+
+# A running server of another version (bootstrap upgraded tmux; the protocol
+# is the same, so the new tmux reaches it): the new config can have options
+# that server does not know, so no reload, and a warning to restart it.
+home="$TMP/home-old-server"
+make_home "$home" "file://$PLUGIN_REPO"
+HOME="$home" ttmux -f /dev/null new-session -d -s user
+out="$(setup "$home" OS=linux TMUX_VERSION_LINUX=9.9z)" || true
+loaded="$(ttmux show-option -gqv @fake-loaded)"
+if [[ -z "$loaded" && "$out" == *"server is tmux $running"*"9.9z"*"tmux kill-server"* ]]; then
+    ok "older running server: no reload, warns to restart it"
+else
+    fail "older running server (@fake-loaded '$loaded'): $out"
 fi
 ttmux kill-server
 

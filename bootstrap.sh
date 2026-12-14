@@ -48,7 +48,7 @@ readonly IDLE_SUSPEND_MINUTES=10
 # https://github.com/neovim/neovim/releases
 readonly NVIM_VERSION="0.12.6"
 # https://github.com/tmux/tmux/releases
-readonly TMUX_VERSION_LINUX="3.5a"
+readonly TMUX_VERSION_LINUX="3.8a"
 readonly TMUX_VERSION_MACOS="3.8a"
 # https://github.com/abhinav/tmux-fastcopy/releases
 readonly TMUX_FASTCOPY_VERSION="0.15.0"
@@ -3440,6 +3440,14 @@ install_tmux_plugins() {
 # caller's server, so new plugins work without a tmux restart.
 reload_tmux_conf() {
     tmux has-session >/dev/null 2>&1 || return 0
+    # After an upgrade the old server still runs (same protocol, so the new
+    # tmux reaches it), and the new config can set options it does not know.
+    local running
+    running="$(tmux display-message -p '#{version}' 2>/dev/null || true)"
+    if [[ -n "$running" && "$running" != "$(tmux_version)" ]]; then
+        warn "tmux: the running server is tmux $running, the config is for $(tmux_version): restart it (tmux kill-server) to use the new tmux and config"
+        return 0
+    fi
     tmux source-file "$HOME/.tmux.conf" >/dev/null 2>&1 ||
         warn "tmux: config reload failed, run: tmux source-file ~/.tmux.conf"
 }
