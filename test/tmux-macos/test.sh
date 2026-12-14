@@ -3,7 +3,9 @@
 # The macOS tmux config, in a private server whose client is a pane of a
 # second private server (never the caller's server or clipboard: pbcopy is a
 # stub). Copies must reach pbcopy: Homebrew's tmux 3.4 sends no OSC 52 at all.
-# The status bar shows only the window list, centered. The config is the one
+# The status bar shows only the window list, centered. prefix q shows the
+# pane numbers until a number is typed. No DECSLRM (left/right margins) for
+# WezTerm's TERM: its stable release mishandles them. The config is the one
 # of TMUX_VERSION_MACOS in bootstrap.sh and must load in the tmux under test
 # without errors; its colours are the terminal's (Solarized), as before 3.8:
 # no RGB defaults from tmux's built-in themes.
@@ -27,6 +29,7 @@ unset TMUX TMUX_PANE TMUX_PLUGIN_MANAGER_PATH
 export TMUX_TMPDIR="$TMP" HOME="$TMP/home" PATH="$TMP/stubs:$PATH"
 inner() { "$TMUX_BIN" -L inner "$@"; }
 outer() { "$TMUX_BIN" -L outer "$@"; }
+# shellcheck disable=SC2329 # Run by the trap.
 cleanup() {
     inner kill-server 2>/dev/null || true
     outer kill-server 2>/dev/null || true
@@ -65,9 +68,10 @@ copied() { # waits up to 3 s for pbcopy, prints what it got
 check "tmux under test" "tmux $VERSION" "$("$TMUX_BIN" -V)"
 
 # The client gets a 256-colour TERM, as in WezTerm: tmux's built-in themes
-# use RGB colours only there.
+# use RGB colours only there. -T margins: the feature tmux 3.8 enables for
+# WezTerm (from its XTVERSION reply).
 outer -f /dev/null new-session -d -x "$WIDTH" -y 30 \
-    "TERM=xterm-256color '$TMUX_BIN' -L inner -f '$CONF' new-session 'echo $WORD; exec sleep 120'"
+    "TERM=xterm-256color '$TMUX_BIN' -T margins -L inner -f '$CONF' new-session 'echo $WORD; exec sleep 120'"
 sleep 4
 
 # In a server of its own (the config unbinds prefix f; tpm binds it again):
@@ -115,10 +119,30 @@ check "status bar: only the windows" yes \
     "$([[ "$trimmed" == *"1: abcd"*"2: efgh" ]] && [[ "$trimmed" != *"$(hostname)"* ]] && ((${#trimmed} < 30)) && echo yes || echo "no: $line")"
 check "status bar: centered" yes "$( ((diff >= -2 && diff <= 2)) && echo yes || echo "no: $left left, $right right")"
 
+# prefix q shows the pane numbers until a key, with no timeout (-d 0). With
+# display-panes-time at 0.1 s, a binding that used it would end long before
+# the 3 s here. 2 then selects the right pane.
+right="$(inner split-window -h -d -P -F '#{pane_id}' 'exec sleep 120')"
+inner set -g display-panes-time 100
+sleep 0.5
+outer send-keys C-e q
+sleep 3
+check "prefix q: numbers still shown after 3 s" panes-mode "$(inner display-message -p '#{pane_mode}')"
+outer send-keys 2
+sleep 0.5
+check "prefix q 2 selects pane 2" "$right" "$(inner display-message -p '#{pane_id}')"
+
+# tmux 3.8 scrolls and clears a pane that is not full width with DECSLRM
+# margins on WezTerm. WezTerm 20240203 (the stable release) clamps the left
+# margin to the row count (wezterm#5750, fixed 2024-07): a clear in the right
+# pane of a 334x102 window wiped the border and the left pane's columns
+# from 101 on. The client here is xterm-256color, as in WezTerm.
+check "no margins for xterm-256color clients" yes \
+    "$([[ ",$(inner list-clients -F '#{client_termfeatures}')," != *,margins,* ]] && echo yes || echo "no: $(inner list-clients -F '#{client_termfeatures}')")"
+
 # Colours: the terminal's palette (Solarized), never RGB from tmux's themes.
-# Line 1 is the status bar, line 2 the pane borders (status top); the left
-# pane is active.
-inner split-window -h -d 'exec sleep 120'
+# Line 1 is the status bar, line 2 the pane borders (status top), with the
+# two panes from above.
 inner display-message -d 3000 "message"
 sleep 0.5
 screen="$(outer capture-pane -p -e)"

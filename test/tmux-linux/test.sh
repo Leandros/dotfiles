@@ -91,11 +91,15 @@ for key in y Y; do
     inner send-keys -X cancel 2>/dev/null || true
 done
 
-# prefix q shows the pane numbers until a key: 2 selects the right pane.
+# prefix q shows the pane numbers until a key, with no timeout (-d 0). With
+# display-panes-time at 0.1 s, a binding that used it would end long before
+# the 3 s here. 2 then selects the right pane.
 right="$(inner split-window -h -d -P -F '#{pane_id}' 'exec sleep 120')"
+inner set -g display-panes-time 100
 sleep 0.5
 outer send-keys C-e q
-sleep 1.5
+sleep 3
+check "prefix q: numbers still shown after 3 s" panes-mode "$(inner display-message -p '#{pane_mode}')"
 outer send-keys 2
 sleep 0.5
 check "prefix q 2 selects pane 2" "$right" "$(inner display-message -p '#{pane_id}')"

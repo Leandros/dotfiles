@@ -1622,10 +1622,23 @@ New link or system file: install function, `check_link` or `cmp` check in
   Solarized) and the pre-3.8 defaults of the grey styles and
   `fill-character`. 3.8 also binds `prefix g` (move table, hidden by
   tmux-flash), `prefix T` (hidden by the theme toggle), `prefix Tab`/`BTab`
-  (switch-mode), `*` (floating pane), `@`. Linux: builds with bootstrap's
+  (switch-mode), `*` (floating pane), `@`. macOS only:
+  `terminal-features ',xterm-256color:margins@'`. 3.8 uses DECSLRM
+  margins on WezTerm (XTVERSION) to scroll and clear panes that are not
+  full width; WezTerm 20240203 (the Mac's stable) clamps the left margin
+  to the row count (wezterm#5750, commit 03407ca, 2024-07-30), so a clear
+  in a right pane wiped the border and the left pane from that column on
+  (seen in a 334x102 window; reproduced through `wezterm cli spawn` +
+  `get-text`). The Linux nightly has the fix and keeps margins. Applies
+  to clients that attach after the config loads. The macOS config also
+  got `bind q display-panes -d 0` (Linux had it since 2025-06). Linux: builds with bootstrap's
   deps on every distro (AL2: gcc 7.3, its libevent 2.1.12, ncurses 6.0);
   the Ms override still sends `ESC]52;c;`. display-panes is a mode now
-  (`panes-mode`); `prefix q` (`-d 0`) still waits for the number. vi copy
+  (`panes-mode`); `prefix q` (`-d 0`) still waits for the number: no timer
+  for a zero delay (window-panes.c); the tests check it is up after 3 s
+  with `display-panes-time` 100. Any other key ends it, and so does a focus
+  event (`focus-events on`: switching WezTerm tabs or apps), also in 3.5a
+  (the overlay closed on every key it did not take). vi copy
   of a whole line no longer ends with a newline (3.5a copied one). The
   client protocol is the same as 3.5a's (8): the new tmux reaches a server
   started before the upgrade, which rejects the 3.8 options, so
