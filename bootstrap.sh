@@ -231,6 +231,14 @@ warn() { printf '\033[1;33mWARN:\033[0m %s\n' "$*" >&2; }
 die()  { printf '\033[1;31mERROR:\033[0m %s\n' "$*" >&2; exit 1; }
 have() { command -v "$1" >/dev/null 2>&1; }
 
+# brew install without Homebrew's periodic `brew cleanup`, which runs inside
+# it (every 30 days, and again on each run until one succeeds) and fails the
+# install on a file it cannot remove (2026-12: root-owned files in
+# ~/Library/Caches/Homebrew/bootsnap from a `sudo brew` in 2025).
+brew_install() {
+    HOMEBREW_NO_INSTALL_CLEANUP=1 brew install -q "$@"
+}
+
 cleanup() {
     [[ -n "$WORK_DIR" && -d "$WORK_DIR" ]] || return 0
     # Root-owned files appear after "make install" runs in the build tree.
@@ -755,7 +763,7 @@ install_system_packages() {
             # ("unknown install step: terminate_process") when brew install
             # upgraded it as a dependent.
             brew update --quiet
-            brew install -q \
+            brew_install \
                 autoconf automake pkg-config cmake \
                 git rsync tree wget curl gettext \
                 libevent ncurses readline utf8proc jemalloc
@@ -2355,7 +2363,7 @@ install_mosh() {
             warn "mosh: no package for Amazon Linux 2023, skipping"
             ;;
         macos)
-            brew install -q mosh
+            brew_install mosh
             ;;
     esac
 }

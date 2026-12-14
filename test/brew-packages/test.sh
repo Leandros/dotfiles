@@ -7,6 +7,9 @@
 # install` upgrades, with "unknown install step: terminate_process"
 # (2026-12). So `brew update` runs before `brew install`, and its failure
 # stops bootstrap, as apt-get update does.
+# `brew install` also runs a periodic `brew cleanup`, which failed it on
+# root-owned files in Homebrew's bootsnap cache (Permission denied, from a
+# `sudo brew` in 2025): bootstrap's installs (packages, mosh) skip it.
 #
 # Usage: test/brew-packages/test.sh
 #
@@ -26,34 +29,46 @@ ok()   { printf 'ok:   %s\n' "$*"; }
 # install_system_packages and what it uses, as defined in bootstrap.sh.
 {
     grep --color=never -E '^(log|warn|die|have)\(\) ' "$BOOTSTRAP"
+    grep --color=never -E '^readonly ALX_[A-Z_]+=' "$BOOTSTRAP" || true
+    sed -n '/^brew_install() {$/,/^}$/p' "$BOOTSTRAP"
     sed -n '/^install_system_packages() {$/,/^}$/p' "$BOOTSTRAP"
+    sed -n '/^install_mosh() {$/,/^}$/p' "$BOOTSTRAP"
 } > "$FUNCS"
 
 mkdir -p "$STUBS"
-# brew logs its first argument and exits with $BREW_UPDATE_RC for update.
+# brew logs its first argument (install: and HOMEBREW_NO_INSTALL_CLEANUP)
+# and exits with $BREW_UPDATE_RC for update.
 cat > "$STUBS/brew" <<EOF
 #!/bin/sh
-echo "brew \$1" >> '$CALLS'
+if [ "\$1" = install ]; then
+    echo "brew install cleanup=\${HOMEBREW_NO_INSTALL_CLEANUP:+off}" >> '$CALLS'
+else
+    echo "brew \$1" >> '$CALLS'
+fi
 [ "\$1" = update ] && exit "\${BREW_UPDATE_RC:-0}"
 exit 0
 EOF
 printf '#!/bin/sh\necho /Library/Developer/CommandLineTools\n' > "$STUBS/xcode-select"
 chmod +x "$STUBS/brew" "$STUBS/xcode-select"
 
-# Runs the function for macOS; prints its output and the exit code.
+# Runs a function (default install_system_packages) for macOS; prints its
+# output and the exit code. Extra env assignments come first.
 run() {
+    local env=() func=install_system_packages
+    while [[ $# -gt 0 && "$1" == *=* ]]; do env+=("$1"); shift; done
+    [[ $# -eq 0 ]] || func="$1"
     : > "$CALLS"
-    env PATH="$STUBS:$PATH" "$@" bash -c "
+    env -u HOMEBREW_NO_INSTALL_CLEANUP PATH="$STUBS:$PATH" ${env[@]+"${env[@]}"} bash -c "
         set -euo pipefail
         DISTRO=macos SUDO=
         source '$FUNCS'
-        install_system_packages
+        $func
     " 2>&1 && echo "rc=0" || echo "rc=$?"
 }
 
 out="$(run)"
 calls="$(tr '\n' ' ' < "$CALLS")"
-if [[ "$calls" == "brew update brew install " ]]; then
+if [[ "$calls" == "brew update brew install cleanup=off " ]]; then
     ok "brew update before brew install"
 else
     fail "brew calls: '$calls' ($out)"
@@ -66,6 +81,14 @@ if [[ "$out" != *"rc=0" && "$calls" != *install* ]]; then
     ok "a failed brew update stops before brew install"
 else
     fail "failed update: calls '$calls', $out"
+fi
+
+out="$(run install_mosh)"
+calls="$(tr '\n' ' ' < "$CALLS")"
+if [[ "$calls" == "brew install cleanup=off " && "$out" == *"rc=0" ]]; then
+    ok "mosh: brew install without cleanup"
+else
+    fail "mosh: calls '$calls', $out"
 fi
 
 exit "$FAILED"

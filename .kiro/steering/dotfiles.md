@@ -734,7 +734,12 @@ New link or system file: install function, `check_link` or `cmp` check in
   install`. `.zshrc` sets `HOMEBREW_NO_AUTO_UPDATE`, but formulae come from
   Homebrew's API: Homebrew 6.0.2 (not updated since 2026-06) failed with
   "unknown install step: terminate_process" when `brew install` upgraded
-  gnupg 2.5.24_1 as a dependent (2026-12-14). Test:
+  gnupg 2.5.24_1 as a dependent (2026-12-14). bootstrap's `brew install`s
+  go through `brew_install` (`HOMEBREW_NO_INSTALL_CLEANUP=1`): the periodic
+  `brew cleanup` inside `brew install` (due after 30 days; `.cleaned` in
+  the cache is touched only on success, so a failing one runs every time)
+  failed on root-owned files in `~/Library/Caches/Homebrew/bootsnap`
+  (Permission denied, from a `sudo brew` in 2025). Test:
   `test/brew-packages/test.sh` (stub brew).
 
 ## Tests
