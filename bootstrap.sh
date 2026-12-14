@@ -749,6 +749,12 @@ install_system_packages() {
         macos)
             have brew || die "Homebrew required: https://brew.sh"
             xcode-select -p >/dev/null 2>&1 || die "run: xcode-select --install"
+            # Formulae come from Homebrew's API, newer than a Homebrew that
+            # does not update itself (.zshrc sets HOMEBREW_NO_AUTO_UPDATE).
+            # Homebrew 6.0.2 failed on gnupg's new post-install step
+            # ("unknown install step: terminate_process") when brew install
+            # upgraded it as a dependent.
+            brew update --quiet
             brew install -q \
                 autoconf automake pkg-config cmake \
                 git rsync tree wget curl gettext \

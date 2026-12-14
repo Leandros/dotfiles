@@ -730,6 +730,12 @@ New link or system file: install function, `check_link` or `cmp` check in
 - macOS: `.zshrc` puts `/opt/homebrew/bin` before `/usr/local/bin`, so a
   Homebrew neovim shadows bootstrap's. The pinned nvim-treesitter fails on
   0.11 (`config.lua`: "attempt to index field 'list'").
+- macOS: `install_system_packages` runs `brew update` before `brew
+  install`. `.zshrc` sets `HOMEBREW_NO_AUTO_UPDATE`, but formulae come from
+  Homebrew's API: Homebrew 6.0.2 (not updated since 2026-06) failed with
+  "unknown install step: terminate_process" when `brew install` upgraded
+  gnupg 2.5.24_1 as a dependent (2026-12-14). Test:
+  `test/brew-packages/test.sh` (stub brew).
 
 ## Tests
 
@@ -764,6 +770,7 @@ New link or system file: install function, `check_link` or `cmp` check in
   `test/input-restore/test.sh`,
   `test/rust-analyzer/test.sh`,
   `test/nvim-plugins/test.sh`, `test/tmux-macos/test.sh`, `test/tmux-linux/test.sh`,
+  `test/brew-packages/test.sh`,
   `test/tailscale/test.sh`, `test/mosh/test.sh`, `test/gnome-keyboard/test.sh`,
   `test/fetch/test.sh` (`fetch_unpack` must die on a failed download: it runs
   in `$(...)`, where `set -e` does not apply),
