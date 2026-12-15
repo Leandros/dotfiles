@@ -12,6 +12,9 @@
 # checks that the buffer shows what Enter inserts. Then presses <C-n> three
 # times in one typeahead and checks that the menu keeps all items: a queued
 # write that ran while cmp was not suspended filtered the menu to one item.
+# Then goes past the end of the list with quick <C-n>s and checks that the
+# typed text is back: cmp reads it from the buffer at the next select, and a
+# pending write left the last item there.
 #
 # Needs the plugins installed (lazy.nvim data dir).
 #
@@ -67,11 +70,11 @@ vim.defer_fn(function()
         vim.defer_fn(function()
           put("fast_enter_line", vim.api.nvim_buf_get_lines(0, 0, -1, false)[1])
           put("fast_enter_lines", #vim.api.nvim_buf_get_lines(0, 0, -1, false))
-          -- Three <C-n> at once: the queued write must not run between the
-          -- two schedule steps of cmp's release after the write before.
-          -- Then it ran unsuspended, cmp took the text as typed and filtered
-          -- the menu to that one item. The retry timer fires there only now
-          -- and then; with 0 ms it fires there at every write.
+          -- Three <C-n> at once: a write must not run outside cmp's suspend.
+          -- The queued write of the old workaround ran between the two
+          -- schedule steps of cmp's release, cmp took the text as typed and
+          -- filtered the menu to that one item. Its retry timer fired there
+          -- only now and then; with 0 ms it fires there at every write.
           vim.cmd("enew")
           cmp.setup.buffer({ sources = { { name = "testwords" } } })
           vim.cmd("startinsert")
@@ -87,7 +90,31 @@ vim.defer_fn(function()
               put("cn_entries", #cmp.get_entries())
               put("cn_selected", entry and entry.completion_item.label or "none")
               put("cn_line", vim.api.nvim_get_current_line())
-              vim.cmd("qa!")
+              -- Past the end of the list: cmp shows the typed text again,
+              -- which it reads from the buffer at the next select. Two <C-n>
+              -- at once from the last item read it while the write of the
+              -- typed text was still pending, took "gamma" as typed, and
+              -- the next pass to the end wrote "gamma" there.
+              vim.cmd("enew")
+              cmp.setup.buffer({ sources = { { name = "testwords" } } })
+              vim.cmd("startinsert")
+              defer_fn(function()
+                cmp.complete()
+                vim.wait(2000, function() return cmp.visible() end, 20)
+                vim.api.nvim_feedkeys(vim.keycode("<C-n><C-n><C-n>"), "m", false)
+                defer_fn(function()
+                  vim.api.nvim_feedkeys(vim.keycode("<C-n><C-n>"), "m", false)
+                  defer_fn(function()
+                    vim.api.nvim_feedkeys(vim.keycode("<C-n><C-n><C-n>"), "m", false)
+                    defer_fn(function()
+                      local e = cmp.get_selected_entry()
+                      put("end_selected", e and e.completion_item.label or "none")
+                      put("end_line", vim.api.nvim_get_current_line())
+                      vim.cmd("qa!")
+                    end, 400)
+                  end, 400)
+                end, 400)
+              end, 200)
             end, 600)
           end, 200)
         end, 800)
@@ -132,5 +159,10 @@ if [[ "$(value cn_entries)" == 3 && "$cn_selected" =~ ^(alpha|beta|gamma)$ && "$
     ok "three <C-n> at once: menu keeps all items, $cn_selected selected and in the buffer"
 else
     fail "three <C-n> at once: $(value cn_entries) items, selected '$cn_selected', line '$(value cn_line)'"
+fi
+if [[ "$(value end_selected)" == none && -z "$(value end_line)" ]]; then
+    ok "past the end of the list: the typed text (empty) is back"
+else
+    fail "past the end of the list: selected '$(value end_selected)', line '$(value end_line)', want none and ''"
 fi
 exit "$FAILED"

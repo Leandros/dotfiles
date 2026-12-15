@@ -2106,38 +2106,26 @@ local spec = {
 
       -- With SelectBehavior.Insert, nvim-cmp writes the selected item through
       -- feedkeys and drops a write that comes while one is pending
-      -- (custom_entries_view._insert): after quick Tabs the buffer showed one
-      -- item and Enter took another. Write the latest selection once the
-      -- pending write is done.
-      local CMP_INSERT_RETRY_MS = 5
+      -- (custom_entries_view._insert): after quick <C-n>s the buffer showed
+      -- one item and another was selected. cmp's write waits for all queued
+      -- keys first, so each <C-n> of a burst found one pending. Type the
+      -- same keys at the front of the queue: each write is done before the
+      -- next key, and undo and "." stay as with cmp's write.
+      local cmp_keymap = require("cmp.utils.keymap")
+      local cmp_feedkeys = require("cmp.utils.feedkeys")
       local cmp_insert_mt = getmetatable(require("cmp.view.custom_entries_view")._insert)
       local cmp_insert = cmp_insert_mt.__call
-      local queued_view = nil
       cmp_insert_mt.__call = function(this, view, word)
-        if not this.pending then return cmp_insert(this, view, word) end
+        -- The command line and other modes keep cmp's own write.
+        if vim.api.nvim_get_mode().mode ~= "i" then return cmp_insert(this, view, word) end
 
-        local flush_scheduled = queued_view ~= nil
-        queued_view = view
-        if flush_scheduled then return end
-
-        local function flush()
-          if this.pending then return vim.defer_fn(flush, CMP_INSERT_RETRY_MS) end
-
-          -- cmp ends the suspend of the last write one schedule step after
-          -- it clears pending, and that step is queued now. A write before
-          -- it is not suspended: cmp reads it as typed text and filters the
-          -- menu to the written item.
-          vim.schedule(function()
-            if this.pending then return flush() end
-            local v = queued_view
-            queued_view = nil
-            -- Confirmed or closed meanwhile: the buffer has its final text.
-            if not v:visible() then return end
-            local entry = v:get_selected_entry()
-            cmp_insert(this, v, entry and entry:get_vim_item(v.offset).word or v.prefix)
-          end)
-        end
-        vim.defer_fn(flush, CMP_INSERT_RETRY_MS)
+        local col = vim.api.nvim_win_get_cursor(0)[2]
+        local keys = cmp_keymap.indentkeys()
+          .. cmp_keymap.backspace(vim.api.nvim_get_current_line():sub(view.offset, col))
+          .. (word or "")
+          .. cmp_keymap.indentkeys(vim.bo.indentkeys)
+        local release = cmp.suspend()
+        cmp_feedkeys.call(keys, "int", vim.schedule_wrap(release))
       end
       -- local function vsnip_complete()
       --   cmp.complete({
