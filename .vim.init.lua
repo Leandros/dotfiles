@@ -2122,12 +2122,20 @@ local spec = {
 
         local function flush()
           if this.pending then return vim.defer_fn(flush, CMP_INSERT_RETRY_MS) end
-          local v = queued_view
-          queued_view = nil
-          -- Confirmed or closed meanwhile: the buffer has its final text.
-          if not v:visible() then return end
-          local entry = v:get_selected_entry()
-          cmp_insert(this, v, entry and entry:get_vim_item(v.offset).word or v.prefix)
+
+          -- cmp ends the suspend of the last write one schedule step after
+          -- it clears pending, and that step is queued now. A write before
+          -- it is not suspended: cmp reads it as typed text and filters the
+          -- menu to the written item.
+          vim.schedule(function()
+            if this.pending then return flush() end
+            local v = queued_view
+            queued_view = nil
+            -- Confirmed or closed meanwhile: the buffer has its final text.
+            if not v:visible() then return end
+            local entry = v:get_selected_entry()
+            cmp_insert(this, v, entry and entry:get_vim_item(v.offset).word or v.prefix)
+          end)
         end
         vim.defer_fn(flush, CMP_INSERT_RETRY_MS)
       end

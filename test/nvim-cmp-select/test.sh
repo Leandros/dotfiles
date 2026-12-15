@@ -9,7 +9,9 @@
 #
 # Opens a buffer with the repo's .vim.init.lua, registers a source with
 # alpha/beta/gamma, presses Tab twice in one typeahead, then Enter, and
-# checks that the buffer shows what Enter inserts.
+# checks that the buffer shows what Enter inserts. Then presses <C-n> three
+# times in one typeahead and checks that the menu keeps all items: a queued
+# write that ran while cmp was not suspended filtered the menu to one item.
 #
 # Needs the plugins installed (lazy.nvim data dir).
 #
@@ -65,7 +67,29 @@ vim.defer_fn(function()
         vim.defer_fn(function()
           put("fast_enter_line", vim.api.nvim_buf_get_lines(0, 0, -1, false)[1])
           put("fast_enter_lines", #vim.api.nvim_buf_get_lines(0, 0, -1, false))
-          vim.cmd("qa!")
+          -- Three <C-n> at once: the queued write must not run between the
+          -- two schedule steps of cmp's release after the write before.
+          -- Then it ran unsuspended, cmp took the text as typed and filtered
+          -- the menu to that one item. The retry timer fires there only now
+          -- and then; with 0 ms it fires there at every write.
+          vim.cmd("enew")
+          cmp.setup.buffer({ sources = { { name = "testwords" } } })
+          vim.cmd("startinsert")
+          local defer_fn = vim.defer_fn
+          defer_fn(function()
+            cmp.complete()
+            vim.wait(2000, function() return cmp.visible() end, 20)
+            vim.defer_fn = function(fn) return defer_fn(fn, 0) end
+            vim.api.nvim_feedkeys(vim.keycode("<C-n><C-n><C-n>"), "m", false)
+            defer_fn(function()
+              vim.defer_fn = defer_fn
+              local entry = cmp.get_selected_entry()
+              put("cn_entries", #cmp.get_entries())
+              put("cn_selected", entry and entry.completion_item.label or "none")
+              put("cn_line", vim.api.nvim_get_current_line())
+              vim.cmd("qa!")
+            end, 600)
+          end, 200)
         end, 800)
       end, 200)
     end, 500)
@@ -102,5 +126,11 @@ if [[ "$fast" =~ ^(alpha|beta|gamma)$ && "$(value fast_enter_lines)" == 1 ]]; th
     ok "Tab Tab Enter at once: one item ($fast), no later write"
 else
     fail "Tab Tab Enter at once: line '$fast', $(value fast_enter_lines) lines"
+fi
+cn_selected="$(value cn_selected)"
+if [[ "$(value cn_entries)" == 3 && "$cn_selected" =~ ^(alpha|beta|gamma)$ && "$(value cn_line)" == "$cn_selected" ]]; then
+    ok "three <C-n> at once: menu keeps all items, $cn_selected selected and in the buffer"
+else
+    fail "three <C-n> at once: $(value cn_entries) items, selected '$cn_selected', line '$(value cn_line)'"
 fi
 exit "$FAILED"

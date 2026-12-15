@@ -930,8 +930,17 @@ New link or system file: install function, `check_link` or `cmp` check in
   another. The config replaces `_insert`'s metatable `__call`: a write while
   one is pending is queued, and once it is done the current selection is
   written (nothing when the menu closed: Enter confirmed). Check it on every
-  nvim-cmp bump. Test: `test/nvim-cmp-select/test.sh` (a stub source, two
-  Tabs in one typeahead; Tab Tab Enter in one).
+  nvim-cmp bump. The queued write runs one schedule step after `pending`
+  clears (2026-12-15): cmp clears `pending`, then schedules the end of the
+  write's suspend (`core.suspend` sets one boolean: each release ends every
+  suspend). Before, the 5 ms retry sometimes ran between the two, so the
+  write was not suspended: cmp read it as typed text, marked the menu
+  changed and filtered it to the written item, with no selection (seen in
+  Rust files with `<C-n>`; rust-analyzer's inlay-hint and diagnostic
+  responses keep the loop busy). Test: `test/nvim-cmp-select/test.sh` (a
+  stub source, two Tabs in one typeahead; Tab Tab Enter in one; three
+  `<C-n>` in one, with `vim.defer_fn` at 0 ms so the retry hits the gap
+  every time).
 - nvim-cmp Tab after `<C-j>` (2026-12-13): `<C-j>` closes the menu and
   stores buffer, changedtick and cursor; a Tab at that position inserts a
   tab instead of calling `cmp.complete()` (a snippet jump or expansion still
