@@ -1431,6 +1431,14 @@ New link or system file: install function, `check_link` or `cmp` check in
   never fired. Battery level events start the service too, which then
   changes nothing. Test: the rule block of `test/power-mode/test.sh`
   (`udevadm test --extra-rules-dir` on the machine's supplies).
+  ThinkPad Fn+L/M/H (2026-12-14) set the firmware's ACPI platform profile;
+  tuned-ppd's `sysfs_acpi_monitor=true` (Fedora's `/etc/tuned/ppd.conf`,
+  not managed by bootstrap) follows it to the whole `pwr` mode, so the bar
+  shows it (Fn+L is the full `powersave`: turbo off). Keep it so (the
+  user's choice): with the monitor off, Fn+L would change only the
+  firmware's power limits and fans, unseen. `balanced-battery` is no mode
+  of its own: ppd.conf's `[battery]` section maps `balanced` to it on
+  battery.
 - Fans: `bin/fan [show]|max|auto` (thinkpad_acpi, `/proc/acpi/ibm/fan`,
   through sudo unless writable). `max` = `level full-speed` then
   `watchdog 120` (the driver's maximum): without a further command the

@@ -736,3 +736,30 @@ or `F1` lists every key.
 | `[` / `]` | Previous / next tab |
 | `{` / `}` | Move the tab left / right |
 | `w` | Tasks (copies, deletes); `Enter` shows one, `x` cancels it, `w` closes |
+
+## ThinkPad Fn keys
+
+The firmware or the kernel's `thinkpad_acpi` handles these, in both
+desktops; the i3 and sway configs do not bind them. `Fn` is between left
+Ctrl and Super (the BIOS can swap Fn and Ctrl). Letters here are the key
+labels: labeled `H` and `L` are `b` and `s` in bone2, so `Fn` instead of
+`Mod` changes the power mode.
+
+| Key | Action |
+|---|---|
+| `Fn+Esc` | FnLock: F1–F12 as F keys (Esc LED on) or as their icons (LED off) |
+| `Fn+L` / `Fn+M` / `Fn+H` | Power mode `pwr battery` / `balanced` / `performance` (firmware profile; tuned-ppd follows, the bar shows it; not in Lenovo's guide) |
+| `Fn+U`, then `Fn+S` | USB-C Restricted Mode on/off: the USB-C ports only charge, no data (an LED blinks when a USB device is plugged in) |
+| `Fn+G` | TrackPoint tap gesture on/off (a double tap is a key event, unbound) |
+| `Fn+4` | Sleep (logind suspends) |
+| `Fn+Space` | Keyboard backlight |
+| `Fn+Left` / `Fn+Right` | Home / End |
+| `Fn+B` / `Fn+K` / `Fn+P` / `Fn+S` | Break / Scroll Lock / Pause / SysRq (magic SysRq: only `Alt+SysRq+s`, sync, is allowed: `kernel.sysrq = 16`) |
+| `Fn+N` | System information in Windows; on Linux probably the unbound `KEY_VENDOR` |
+| `Fn+Tab` | Magnifier in Windows; nothing on Linux |
+| At the Lenovo logo: `F1` / `F12` / `Enter` | BIOS setup / boot menu / startup interrupt menu |
+
+F keys with FnLock off (with it on: `Fn+F1` ...): F1 mute, F2 / F3
+volume, F4 mic mute, F5 / F6 brightness, F7 display layout, F8 cycle
+the power mode (`thinkpad_acpi`, tuned-ppd follows), F9 Print (screenshot),
+F10 snipping, F11 phone link, F12 star (F10 to F12 unbound).
