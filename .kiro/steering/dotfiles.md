@@ -910,6 +910,23 @@ New link or system file: install function, `check_link` or `cmp` check in
   `.vscode/settings.json`). Each root's settings come from codesettings,
   whose `root_dir` searches `.vscode` upward from the buffer. Bootstrap
   installs the commit in `lazy-lock.json`.
+- Inlay hints at line ends (nvim-lsp-endhints, 2026-12-16): nvim 0.12
+  requests the hints of the whole buffer at each edit and each
+  `workspace/inlayHint/refresh` (once per window on the buffer), and
+  endhints cleared all its marks and set them again for each response:
+  every line of every window on the buffer was redrawn, with tree-sitter
+  highlighting. `codesys_cext/src/lib.rs` (1985 lines, 1619 hints, 462 KiB;
+  `implicitDrops` gives 312 of them, 189 `drop(_measure)`) in two windows:
+  about 20 ms per response, 2.1 responses per key; typing felt slow. The
+  config wraps endhints' handler: its `nvim_buf_clear_namespace` and
+  `nvim_buf_set_extmark` calls for its namespace are caught (`vim.api`
+  fields swapped during the call), then only rows whose virt_text differs
+  are set (mark ids reused), marks of rows without hints deleted, extra
+  marks on a row (a deleted line moves its marks down) deleted. Measured on
+  that file: 18.8 ms to 4.4 ms per response; JSON decoding (about 4 ms)
+  stays. endhints' toggle would put its own handler back (not mapped).
+  Check it on every endhints bump. Test: `test/nvim-endhints-redraw/test.sh`
+  (in-process LSP server, redrawn lines counted by a decoration provider).
 - Typst (2026-12-04): tinymist is a Mason `ensure_installed` server (the
   enable loop starts every Mason server); typst-preview.nvim uses the same
   binary (`dependencies_bin`), not its own download. The loop runs before
@@ -982,7 +999,9 @@ New link or system file: install function, `check_link` or `cmp` check in
   backgrounds), `test/nvim-split-resize/test.sh` (private tmux server, resizes its
   window around nvim and checks the split sizes),
   `test/nvim-external-reload/test.sh` (hidden buffers reloaded on focus with
-  their callbacks, unsaved ones kept), `test/nvim-rust-indent/test.sh` (a line after a comment
+  their callbacks, unsaved ones kept), `test/nvim-endhints-redraw/test.sh`
+  (only lines whose inlay hints changed are redrawn),
+  `test/nvim-rust-indent/test.sh` (a line after a comment
   block with parentheses indents 4: rust.vim's indent finds comments by
   regex syntax items, and with only tree-sitter highlighting it counted the
   comment's `(` as code and indented 8).

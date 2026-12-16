@@ -4828,6 +4828,89 @@ local spec = {
       },
       autoEnableHints = true,
     },
+    config = function(_, opts)
+      require("lsp-endhints").setup(opts)
+
+      -- endhints clears all its marks and sets them again for each inlay
+      -- hint response, and nvim requests the hints of the whole buffer at
+      -- each edit and refresh. That redrew every line of every window on the
+      -- buffer: in a 2000-line Rust file about 20 ms per response, two
+      -- responses per key. Catch its two calls, then change only the lines
+      -- whose hints are different.
+      local ns = vim.api.nvim_create_namespace("lspEndhints")
+      local endhints_handler = vim.lsp.handlers["textDocument/inlayHint"]
+
+      local function chunks_key(chunks)
+        local parts = {}
+        for _, c in ipairs(chunks or {}) do
+          parts[#parts + 1] = c[1] .. "\0" .. tostring(c[2])
+        end
+        return table.concat(parts, "\1")
+      end
+
+      ---@param bufnr integer
+      ---@param wanted table<integer, vim.api.keyset.set_extmark> mark options by row
+      local function update_endhints(bufnr, wanted)
+        -- Marks move with edits: compare them at their rows now. A deleted
+        -- line moves its marks onto the next line, so a row can have more.
+        local have = {}
+        for _, m in ipairs(vim.api.nvim_buf_get_extmarks(bufnr, ns, 0, -1, { details = true })) do
+          have[m[2]] = have[m[2]] or {}
+          table.insert(have[m[2]], { id = m[1], key = chunks_key(m[4].virt_text) })
+        end
+
+        for row, mark_opts in pairs(wanted) do
+          local marks = have[row] or {}
+          have[row] = nil
+          local key = chunks_key(mark_opts.virt_text)
+          local same = nil
+          for i, m in ipairs(marks) do
+            if m.key == key then
+              same = table.remove(marks, i)
+              break
+            end
+          end
+
+          if not same then
+            local reuse = table.remove(marks, 1)
+            mark_opts.id = reuse and reuse.id
+            vim.api.nvim_buf_set_extmark(bufnr, ns, row, 0, mark_opts)
+          end
+          for _, m in ipairs(marks) do
+            vim.api.nvim_buf_del_extmark(bufnr, ns, m.id)
+          end
+        end
+
+        for _, marks in pairs(have) do
+          for _, m in ipairs(marks) do
+            vim.api.nvim_buf_del_extmark(bufnr, ns, m.id)
+          end
+        end
+      end
+
+      vim.lsp.handlers["textDocument/inlayHint"] = function(err, result, ctx, config)
+        local api = vim.api
+        local clear_namespace, set_extmark = api.nvim_buf_clear_namespace, api.nvim_buf_set_extmark
+        local cleared, wanted = false, {}
+        api.nvim_buf_clear_namespace = function(bufnr, id, ...)
+          if bufnr ~= ctx.bufnr or id ~= ns then return clear_namespace(bufnr, id, ...) end
+          cleared = true
+        end
+        api.nvim_buf_set_extmark = function(bufnr, id, row, col, mark_opts)
+          if bufnr ~= ctx.bufnr or id ~= ns then return set_extmark(bufnr, id, row, col, mark_opts) end
+          wanted[row] = mark_opts
+          return 0
+        end
+
+        local ok, msg = pcall(endhints_handler, err, result, ctx, config)
+        api.nvim_buf_clear_namespace, api.nvim_buf_set_extmark = clear_namespace, set_extmark
+        if not ok then error(msg, 0) end
+
+        -- No clear: endhints stopped early (no result, an error) and keeps
+        -- the marks it has.
+        if cleared then update_endhints(ctx.bufnr, wanted) end
+      end
+    end,
   }, -- end lsp-endhints
 
   { "tmccombs/ansify.nvim" },
