@@ -927,6 +927,23 @@ New link or system file: install function, `check_link` or `cmp` check in
   stays. endhints' toggle would put its own handler back (not mapped).
   Check it on every endhints bump. Test: `test/nvim-endhints-redraw/test.sh`
   (in-process LSP server, redrawn lines counted by a decoration provider).
+  That was not enough (the user, same day): rust-analyzer sends
+  `workspace/inlayHint/refresh` after each change, so with `lib.rs` in two
+  windows four whole-buffer requests went out per key (one for didChange,
+  one per window on each refresh buffer), 37 ms of main-loop work per key
+  in a replay of the session (recorded hints and layout, fake server);
+  indent-blankline and diagnostic pulls changed nothing, inlay hints off
+  gave 1.3 ms. The config wraps `client.request` of each client at
+  LspAttach (an instance field over the `Client:request` method): nvim's
+  own `textDocument/inlayHint` requests (no handler) wait per buffer until
+  its changes stop for `INLAY_HINT_DELAY_MS` (300 ms; 150 ms still fired
+  between keys typed 180 ms apart), then one goes out with the latest
+  params; calls with a handler pass. Replay: 2.0 ms per key at 180 ms
+  between keys, 1.1 ms at 80 ms. Hints update 300 ms after typing stops;
+  the marks move with the text meanwhile. Test:
+  `test/nvim-inlay-hint-delay/test.sh` (five changes 200 ms apart, above
+  nvim's 150 ms didChange batching, in a file in two windows: 15 requests
+  before, 1 after).
 - Typst (2026-12-04): tinymist is a Mason `ensure_installed` server (the
   enable loop starts every Mason server); typst-preview.nvim uses the same
   binary (`dependencies_bin`), not its own download. The loop runs before
@@ -1001,6 +1018,8 @@ New link or system file: install function, `check_link` or `cmp` check in
   `test/nvim-external-reload/test.sh` (hidden buffers reloaded on focus with
   their callbacks, unsaved ones kept), `test/nvim-endhints-redraw/test.sh`
   (only lines whose inlay hints changed are redrawn),
+  `test/nvim-inlay-hint-delay/test.sh` (one inlay hint request when changes
+  stop),
   `test/nvim-rust-indent/test.sh` (a line after a comment
   block with parentheses indents 4: rust.vim's indent finds comments by
   regex syntax items, and with only tree-sitter highlighting it counted the

@@ -4910,6 +4910,51 @@ local spec = {
         -- the marks it has.
         if cleared then update_endhints(ctx.bufnr, wanted) end
       end
+
+      -- nvim requests the hints of the whole buffer at each change, and at
+      -- each refresh from the server once per window on the buffer.
+      -- rust-analyzer refreshes after each change: four requests per key in
+      -- a file in two windows, each answer 460 KiB to decode and draw in a
+      -- 2000-line file. Send one request per buffer when its changes stop;
+      -- the marks move with the text meanwhile.
+      local INLAY_HINT_DELAY_MS = 300
+      local delayed_clients = setmetatable({}, { __mode = "k" })
+
+      ---@param client vim.lsp.Client
+      local function delay_inlay_hints(client)
+        if delayed_clients[client] then return end
+        delayed_clients[client] = true
+
+        local request = client.request
+        local timers = {}
+        client.request = function(self, method, params, handler, bufnr)
+          -- Only nvim's own requests: other callers give a handler and wait for it.
+          if method ~= "textDocument/inlayHint" or handler or not bufnr then return request(self, method, params, handler, bufnr) end
+
+          if bufnr == 0 then bufnr = vim.api.nvim_get_current_buf() end
+          local timer = timers[bufnr] or assert(vim.uv.new_timer())
+          timers[bufnr] = timer
+          timer:start(
+            INLAY_HINT_DELAY_MS,
+            0,
+            vim.schedule_wrap(function()
+              timers[bufnr] = nil
+              timer:close()
+              if self:is_stopped() or not vim.lsp.buf_is_attached(bufnr, self.id) then return end
+              request(self, method, params, nil, bufnr)
+            end)
+          )
+          return true
+        end
+      end
+
+      vim.api.nvim_create_autocmd("LspAttach", {
+        group = vim.api.nvim_create_augroup("inlay_hint_delay", {}),
+        callback = function(ev)
+          local client = vim.lsp.get_client_by_id(ev.data.client_id)
+          if client then delay_inlay_hints(client) end
+        end,
+      })
     end,
   }, -- end lsp-endhints
 
