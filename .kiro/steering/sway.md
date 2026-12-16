@@ -176,7 +176,10 @@ Topic file of the dotfiles steering; `dotfiles.md` has the workflow, bootstrap a
   multiplier; sway's `scroll_factor` is per device. Under X11 it is
   usable at touchpad 0.3 (the user). No fling there; the clipboard as
   every satellite client (only with focus). The entry is a copy of the
-  package's: compare after Proton Mail updates.
+  package's: compare after Proton Mail updates. The entry
+  (`applications/proton-mail.desktop`) shadows the package's entry (same file
+  ID) with `--ozone-platform=x11`, `TryExec` hides it without the app
+  (installed by hand). Test: `test/proton-mail-desktop/test.sh`.
 - Known gaps: with sway's Xwayland, X11 apps (Qt 5, DaVinci Resolve) are
   blurry at a fractional scale; no xrdp (it stays with the i3 session); no
   mouse keys. lxpolkit (GTK 2) runs on X11.

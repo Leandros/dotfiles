@@ -145,3 +145,5 @@ Topic file of the dotfiles steering; `dotfiles.md` has the workflow, bootstrap a
 
 - Fast lspmux check: bootstrap with `BOOTSTRAP_SKIP` for all steps except
   `packages home dotfiles rust lspmux`, then `verify.sh | grep lspmux`.
+- `test/fetch/test.sh`: `fetch_unpack` must die on a failed download: it runs
+  in `$(...)`, where `set -e` does not apply.

@@ -121,3 +121,37 @@ Topic file of the dotfiles steering; `dotfiles.md` has the workflow, bootstrap a
   `/etc/vmware-suspend/<vmx name>.pw` (root, 0600, made by hand, the user's
   choice), else `/dev/null`. vmrun reads stdin: never let it inherit a loop's.
   Fedora hibernation: zram swap only, and Secure Boot lockdown blocks it.
+
+## System files
+
+- `pam-conf/{swaylock,i3lock}` (`/etc/pam.d/`, `install_lock_pam`): i3lock
+  with the Xorg desktop, swaylock with sway; replace the packages' `auth
+  include login`, updates leave `.rpmnew`. Password before fingerprint
+  (2026-11-30): `system-auth` (authselect `with-fingerprint`) runs
+  `pam_fprintd` first, and the lockers start PAM only after Enter with the
+  typed password, so a password waited up to 30 s (pam_fprintd's `timeout`) on
+  "verifying". Now `pam_unix`, then `-auth pam_fprintd timeout=10`
+  (fingerprint: Enter on the empty field, then the sensor; a wrong password
+  waits 10 s or a finger). Bypasses system-auth: authselect features
+  (faillock, sssd) do not reach the lock screens. Test:
+  `test/lock-pam/test.sh` (pamtester in fedora:45, pam_fprintd swapped for a
+  pam_exec stub).
+- `modprobe-conf/nvidia-power.conf` (`/etc/modprobe.d/`): only with an NVIDIA
+  display controller: PCI vendor `0x10de`, class `0x03*`; options: S0ix power
+  management, runtime D3 (`NVreg_DynamicPowerManagement=0x02`), video memory
+  saved to `/var/tmp` across suspend (`PreserveVideoMemoryAllocations`,
+  `TemporaryFilePath`); `install_nvidia_power` also enables the driver's
+  `nvidia-suspend`/`nvidia-resume`/`nvidia-hibernate` units where installed:
+  `PreserveVideoMemoryAllocations` needs them; test
+  `test/nvidia-power/test.sh`; applies after reboot; `restorecon` on every
+  run, also when the file is current: a copy made by hand kept `user_home_t`,
+  which SELinux keeps from `systemd-modules-load`.
+- `modprobe-conf/thinkpad-fan.conf` (`/etc/modprobe.d/`): ThinkPads only:
+  `is_thinkpad`, DMI `product_version`; `options thinkpad_acpi fan_control=1`
+  for `bin/fan`; applies after reboot; same `install_modprobe_conf` as
+  nvidia-power.conf: install, then `restorecon` on every run.
+
+## Tests
+
+- `test/caffeinate/test.sh`, `test/system-sleep/power-button-wake.sh`,
+  `test/system-sleep/vmware-suspend.sh`.

@@ -17,7 +17,8 @@ Topic file of the dotfiles steering; `dotfiles.md` has the workflow, bootstrap a
   ("Tmux Plugin Manager not configured"). Then it runs `source-file
   ~/.tmux.conf` in a running server of the same version, which loads new
   plugins. A failed
-  install warns with tpm's output. Test: `test/tmux-plugins/test.sh`.
+  install warns with tpm's output. Test: `test/tmux-plugins/test.sh`
+  (fake HOME, private tmux sockets; never the caller's server).
 - tmux on macOS (2026-12-13): copies go to `pbcopy` (`copy-command`, with
   `copy-pipe` bindings; `@fastcopy-action` runs it after `load-buffer`, in
   sequence: its window's end kills background jobs). OSC 52 alone failed:

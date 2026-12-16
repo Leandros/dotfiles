@@ -79,8 +79,8 @@ and `paths` with the same list; a link
 | `wayland-session/swaytiles`, `.config/systemd/user/swaytiles.service` | `/usr/local/bin/swaytiles` (root copy, 0755; launcher of `/usr/local/lib/swaytiles/swaytiles.py`), user unit (link, enabled), desktop-wayland (`install_swaytiles`) |
 | `firefox/autoconfig.js`, `firefox/dotfiles.cfg` | `/usr/lib64/firefox/defaults/pref/dotfiles-autoconfig.js`, `/usr/lib64/firefox/dotfiles.cfg` (root copies, 0644, desktop-wayland: `install_firefox_prefs`) |
 | `.config/rio` | `~/.config/rio`, link, Linux desktops (Rio installed by hand) |
-| `applications/proton-mail.desktop` | `~/.local/share/applications/proton-mail.desktop`, link, desktop-wayland (`link_wayland_dotfiles`); shadows the package's entry (same file ID) with `--ozone-platform=x11`, `TryExec` hides it without the app (installed by hand). Test: `test/proton-mail-desktop/test.sh` |
-| `.config/feh` | `~/.config/feh`, link, both desktops (feh installed on both; not on EL9); `themes` holds the theme `feh`, which feh loads on every start: `--scale-down --auto-zoom` (images fit the window); `buttons`: Ctrl+wheel zooms (the wheel alone still changes the image). Test: `test/feh/test.sh` (Xorg dummy driver, zoom from the `%z` title) |
+| `applications/proton-mail.desktop` | `~/.local/share/applications/proton-mail.desktop`, link, desktop-wayland (`link_wayland_dotfiles`; `sway.md`) |
+| `.config/feh` | `~/.config/feh`, link, both desktops (`desktop.md`) |
 | `.config/alacritty/{alacritty.toml,themes}`, `alacritty/linux.toml`, `bin/alacritty-theme`, `.config/systemd/user/alacritty-theme.service` | `~/.config/alacritty/{alacritty.toml,themes,linux.toml}`, `~/bin`, `~/.config/systemd/user`, links, both desktops (`install_alacritty`); `alacritty.toml` is shared with macOS (linked by hand there) |
 | `.config/ghostty/{config,themes}`, `ghostty/linux.conf` | `~/.config/ghostty/{config,themes,linux.conf}`, links, Fedora desktops (`install_ghostty`); not linked on macOS (the user links it by hand there) |
 | `wayland-session/sway-dotfiles.desktop` | `/usr/share/wayland-sessions/` (root copy, 0644; lightdm reads only `/usr/share`) |
@@ -90,10 +90,10 @@ and `paths` with the same list; a link
 | `xkb/symbols/usuml` | hand-written: `us(basic)` plus ä ö ü (Shift: Ä Ö Ü) on right Alt + a, o, u (`level3(ralt_switch)`); for the ErgoDox, which sends US keys (2026-11-25) |
 | `xorg-conf/*.conf` | `/etc/X11/xorg.conf.d/` (root copy) |
 | `sshd-conf/50-color-scheme.conf` | `/etc/ssh/sshd_config.d/` (root copy, Linux, where sshd_config includes the directory; not AL2) |
-| `pam-conf/{swaylock,i3lock}` | `/etc/pam.d/` (root copies, `install_lock_pam`: i3lock with the Xorg desktop, swaylock with sway; replace the packages' `auth include login`, updates leave `.rpmnew`). Password before fingerprint (2026-11-30): `system-auth` (authselect `with-fingerprint`) runs `pam_fprintd` first, and the lockers start PAM only after Enter with the typed password, so a password waited up to 30 s (pam_fprintd's `timeout`) on "verifying". Now `pam_unix`, then `-auth pam_fprintd timeout=10` (fingerprint: Enter on the empty field, then the sensor; a wrong password waits 10 s or a finger). Bypasses system-auth: authselect features (faillock, sssd) do not reach the lock screens. Test: `test/lock-pam/test.sh` (pamtester in fedora:45, pam_fprintd swapped for a pam_exec stub) |
+| `pam-conf/{swaylock,i3lock}` | `/etc/pam.d/` (root copies; `power.md`) |
 | `logind-conf/50-lid-suspend.conf` | `/etc/systemd/logind.conf.d/` (root copy, applies after reboot) |
-| `modprobe-conf/nvidia-power.conf` | `/etc/modprobe.d/` (root copy, both desktops, only with an NVIDIA display controller: PCI vendor `0x10de`, class `0x03*`; options: S0ix power management, runtime D3 (`NVreg_DynamicPowerManagement=0x02`), video memory saved to `/var/tmp` across suspend (`PreserveVideoMemoryAllocations`, `TemporaryFilePath`); `install_nvidia_power` also enables the driver's `nvidia-suspend`/`nvidia-resume`/`nvidia-hibernate` units where installed: `PreserveVideoMemoryAllocations` needs them; test `test/nvidia-power/test.sh`; applies after reboot; `restorecon` on every run, also when the file is current: a copy made by hand kept `user_home_t`, which SELinux keeps from `systemd-modules-load`) |
-| `modprobe-conf/thinkpad-fan.conf` | `/etc/modprobe.d/` (root copy, both desktops, ThinkPads only: `is_thinkpad`, DMI `product_version`; `options thinkpad_acpi fan_control=1` for `bin/fan`; applies after reboot; same `install_modprobe_conf` as nvidia-power.conf: install, then `restorecon` on every run) |
+| `modprobe-conf/nvidia-power.conf` | `/etc/modprobe.d/` (root copy, both desktops, NVIDIA only; `power.md`) |
+| `modprobe-conf/thinkpad-fan.conf` | `/etc/modprobe.d/` (root copy, both desktops, ThinkPads only; `power.md`) |
 | `system-sleep/{power-button-wake,vmware-suspend}` | `/usr/lib/systemd/system-sleep/` (root copies) |
 | `xinitrc-d/90-xprofile.sh` | `/etc/X11/xinit/xinitrc.d/` (root copy, Fedora/EL) |
 | `power-mode/*` | `/usr/local/libexec`, `/etc/systemd/system`, `/etc/udev/rules.d` (root copies, Fedora/EL) |
@@ -190,34 +190,8 @@ New link or system file: install function, `check_link` or `cmp` check in
   `fedora43-basic.log`). Runs take minutes; run in background
   and tail the log. Run one distro at a time with pauses: parallel runs get
   GitHub 403 (rate limit).
-- Unit tests with stubs and fake sysfs: `test/fzf-cache/test.sh`,
-  `test/i3status-kb/test.sh`, `test/power-mode/test.sh`, `test/i3-session/test.sh`,
-  `test/xprofile/test.sh` (runs `.xprofile` with only stubs on PATH),
-  `test/tmux-plugins/test.sh` (fake HOME, private tmux sockets; never the
-  caller's server),
-  `test/idle-settings/test.sh`, `test/caffeinate/test.sh`, `test/idle-why/test.sh`, `test/eww/test.sh`,
-  `test/pkill-display/test.sh`, `test/i3-bar/test.sh`, `test/xrdp/test.sh`,
-  `test/xrdp-conf/test.sh`, `test/syncthing-status/test.sh`, `test/screenshot/test.sh`,
-  `test/sway-easyfocus-patch/test.sh` (network, cargo, gtk4 headers),
-  `test/sway-audio-idle-inhibit-patch/test.sh` (network, build deps, host system bus),
-  `test/xwayland-satellite-patch/test.sh` (docker, network),
-  `test/vmware-ungrab/test.sh` (docker for the X part),
-  `test/thinkpad-fan/test.sh`, `test/lock-pam/test.sh` (docker),
-  `test/autorandr-hook/test.sh`, `test/dropdown/test.sh`, `test/scratchpad/test.sh`,
-  `test/input-restore/test.sh`,
-  `test/rust-analyzer/test.sh`,
-  `test/nvim-plugins/test.sh`, `test/tmux-macos/test.sh`, `test/tmux-linux/test.sh`,
-  `test/brew-packages/test.sh`,
-  `test/tailscale/test.sh`, `test/mosh/test.sh`, `test/gnome-keyboard/test.sh`,
-  `test/fetch/test.sh` (`fetch_unpack` must die on a failed download: it runs
-  in `$(...)`, where `set -e` does not apply),
-  `test/system-sleep/power-button-wake.sh`, `test/system-sleep/vmware-suspend.sh`,
-  `test/sunshine-session/test.sh`, `test/sunshine-pin/test.sh`, `test/ghostty/test.sh`, `test/rio/test.sh`, `test/alacritty/test.sh`,
-  `test/alacritty-patch/test.sh` (network, cargo, font and xcb headers),
-  `test/firefox-prefs/test.sh`, `test/proton-mail-desktop/test.sh`, `test/feh/test.sh`, `test/mouse-accel/test.sh`, `test/swaytiles/test.sh`, `test/zsh-clipboard/test.sh`, `test/lesskey/test.sh`, `test/kmscon-cursor/test.sh`, `test/nvidia-power/test.sh`, `test/term/test.sh`
-  (less in a pseudo terminal in fedora:45, debian:12, amazonlinux:2). Add new tests in this style.
-- Put no dependent tool calls in one block: an edit and the command that
-  needs it run in parallel, and the command sees the old file.
+- Tests: `test/<name>/test.sh` (`ls test/`), most with stubs and fake sysfs.
+  The topic files name each area's tests. Add new tests in this style.
 - Docker pitfalls: `pkill -f` kills its own `bash -c`, use `pkill -x`. Root
   that reads another user's `/proc/*/environ` needs `--cap-add SYS_PTRACE`.
   A `-v` bind of a missing host path creates a root-owned directory there.

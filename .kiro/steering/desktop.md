@@ -1,7 +1,7 @@
 ---
 inclusion: fileMatch
-fileMatchPattern: ["bin/screenshot", "bin/ws-pick", "bin/scratchpad", "bin/dropdown", "bin/sunshine-session", "bin/sunshine-pin", ".config/systemd/user/app-dev.lizardbyte.app.Sunshine.service.d/**", "console/**", "xkb/rules/**", "test/screenshot/**", "test/ws-pick/**", "test/scratchpad/**", "test/dropdown/**", "test/sunshine-session/**", "test/sunshine-pin/**", "test/tailscale/**", "test/gnome-keyboard/**", "test/kmscon-conf/**", "test/kmscon-cursor/**"]
-paths: ["bin/screenshot", "bin/ws-pick", "bin/scratchpad", "bin/dropdown", "bin/sunshine-session", "bin/sunshine-pin", ".config/systemd/user/app-dev.lizardbyte.app.Sunshine.service.d/**", "console/**", "xkb/rules/**", "test/screenshot/**", "test/ws-pick/**", "test/scratchpad/**", "test/dropdown/**", "test/sunshine-session/**", "test/sunshine-pin/**", "test/tailscale/**", "test/gnome-keyboard/**", "test/kmscon-conf/**", "test/kmscon-cursor/**"]
+fileMatchPattern: ["bin/screenshot", "bin/ws-pick", "bin/scratchpad", "bin/dropdown", "bin/sunshine-session", "bin/sunshine-pin", ".config/systemd/user/app-dev.lizardbyte.app.Sunshine.service.d/**", "console/**", "xkb/rules/**", ".config/feh/**", "test/feh/**", "test/screenshot/**", "test/ws-pick/**", "test/scratchpad/**", "test/dropdown/**", "test/sunshine-session/**", "test/sunshine-pin/**", "test/tailscale/**", "test/gnome-keyboard/**", "test/kmscon-conf/**", "test/kmscon-cursor/**"]
+paths: ["bin/screenshot", "bin/ws-pick", "bin/scratchpad", "bin/dropdown", "bin/sunshine-session", "bin/sunshine-pin", ".config/systemd/user/app-dev.lizardbyte.app.Sunshine.service.d/**", "console/**", "xkb/rules/**", ".config/feh/**", "test/feh/**", "test/screenshot/**", "test/ws-pick/**", "test/scratchpad/**", "test/dropdown/**", "test/sunshine-session/**", "test/sunshine-pin/**", "test/tailscale/**", "test/gnome-keyboard/**", "test/kmscon-conf/**", "test/kmscon-cursor/**"]
 ---
 
 # Desktops: shared apps, keys, business, RHEL 10, console
@@ -147,6 +147,12 @@ Topic file of the dotfiles steering; `dotfiles.md` has the workflow, bootstrap a
   options), else xremap swaps a second time. sway sets its own
   `xkb_options`. Tests: `test/kmscon-conf/test.sh`, `test/kb/test.sh`,
   `test/xprofile/test.sh`.
+
+- feh (`.config/feh`; installed on both desktops, not on EL9): `themes` holds
+  the theme `feh`, which feh loads on every start: `--scale-down --auto-zoom`
+  (images fit the window); `buttons`: Ctrl+wheel zooms (the wheel alone still
+  changes the image). Test: `test/feh/test.sh` (Xorg dummy driver, zoom from
+  the `%z` title).
 
 ## i3 and sway
 

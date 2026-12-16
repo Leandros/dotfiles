@@ -29,8 +29,13 @@ Topic file of the dotfiles steering; `dotfiles.md` has the workflow, bootstrap a
   `~/.less`; older less (AL2: 458) reads only the binary `~/.less`, so
   `install_lesskey` runs `lesskey` there (`LESSKEY_SOURCE_MIN_VERSION`).
   Fedora's less has no `lesskey` program. `less` is in every distro's
-  package list (minimal images lack it). Test: `test/lesskey/test.sh`.
+  package list (minimal images lack it). Test: `test/lesskey/test.sh` (less
+  in a pseudo terminal in fedora:45, debian:12, amazonlinux:2).
 - `.zshrc` loads the oh-my-zsh `direnv` plugin only when `direnv` is on
   PATH (`${commands[direnv]:+direnv}` in `plugins`): without the devtools
   category the plugin printed a warning in every shell. `verify.sh` checks
   `zsh -i` for it.
+
+## Tests
+
+- `test/fzf-cache/test.sh`.

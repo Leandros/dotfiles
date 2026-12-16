@@ -159,3 +159,7 @@ Topic file of the dotfiles steering; `dotfiles.md` has the workflow, bootstrap a
   `$EWW_REF+wayland`, so machines with the X11-only build rebuild once.
   eww picks the backend at start from `XDG_SESSION_TYPE` and
   `WAYLAND_DISPLAY`; one yuck file holds both property sets.
+
+## Tests
+
+- `test/syncthing-status/test.sh`.
