@@ -1,0 +1,1 @@
+../../.kiro/steering/bootstrap-tools.md

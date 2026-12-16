@@ -1,0 +1,1 @@
+../../.kiro/steering/sway.md
