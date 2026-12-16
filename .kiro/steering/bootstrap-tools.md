@@ -1,7 +1,7 @@
 ---
 inclusion: fileMatch
-fileMatchPattern: ["bootstrap.sh", "test/bootstrap/**", "lspmux.service", "git/**", "test/mosh/**", "test/rust-analyzer/**", "test/brew-packages/**", "test/just-completion/**", "test/fetch/**", ".gitconfig", "test/debuggers/**", ".gdbinit", ".gdbinit.local", ".gdb.py", ".lldbinit"]
-paths: ["bootstrap.sh", "test/bootstrap/**", "lspmux.service", "git/**", "test/mosh/**", "test/rust-analyzer/**", "test/brew-packages/**", "test/just-completion/**", "test/fetch/**", ".gitconfig", "test/debuggers/**", ".gdbinit", ".gdbinit.local", ".gdb.py", ".lldbinit"]
+fileMatchPattern: ["bootstrap.sh", "test/bootstrap/**", "lspmux.service", "git/**", "test/mosh/**", "test/rust-analyzer/**", "test/brew-packages/**", "test/just-completion/**", "test/fetch/**", ".gitconfig", "test/debuggers/**", ".gdbinit", ".gdbinit.local", ".gdb.py", ".lldbinit", "test/gdbinit/**"]
+paths: ["bootstrap.sh", "test/bootstrap/**", "lspmux.service", "git/**", "test/mosh/**", "test/rust-analyzer/**", "test/brew-packages/**", "test/just-completion/**", "test/fetch/**", ".gitconfig", "test/debuggers/**", ".gdbinit", ".gdbinit.local", ".gdb.py", ".lldbinit", "test/gdbinit/**"]
 ---
 
 # bootstrap.sh: CLI and dev tools
@@ -37,12 +37,19 @@ Topic file of the dotfiles steering; `dotfiles.md` has the workflow, bootstrap a
   `script` failed; `python3-lldb` does not help. `link_lldb_python`
   links the module there (root-owned link). Links `~/.gdbinit` (2013's
   gdbinit 8.0.5, which sources `~/.gdbinit.local` and `~/.gdb.py`),
-  `~/.gdbinit.local`, `~/.gdb.py`, `~/.lldbinit`. gdb 12+ prints two
-  warnings at each start: `.gdbinit`'s `step_to_call` and `trace_calls`
-  use `set logging on/off` (deprecated for `set logging enabled`, which
-  gdb 8 lacks). Test: `test/debuggers/test.sh` (stubs); verify.sh
-  `check_debuggers` (gdb runs `context` and `ignore-errors`, lldb reads
-  `.lldbinit` and runs `script`).
+  `~/.gdbinit.local`, `~/.gdb.py`, `~/.lldbinit`. `.gdbinit`'s defines
+  (`step_to_call`, `trace_calls`, `trace_run`, `entry_point`,
+  `objc_symbols`) switch logging with `logging-enabled on|off`, a command in
+  `.gdb.py`: gdb 12+ warned at each start about `set logging on|off`
+  (deprecated for `set logging enabled on|off`; gdb checks define bodies
+  when it reads them, also lines in an `if`), and gdb 8 (AL2) has no
+  `enabled`. It picks the form once by `gdb.parameter("logging enabled")`
+  (Python 2.7 in AL2's gdb). Tests: `test/debuggers/test.sh` (stubs);
+  `test/gdbinit/test.sh` (docker: gdb 18, 12.1, 8.0.1; no start output,
+  `step_to_call` in `/bin/true`, `set disable-randomization off`: docker
+  forbids it); verify.sh `check_debuggers` (gdb runs `context` and
+  `ignore-errors` without a warning, lldb reads `.lldbinit` and runs
+  `script`).
 - mosh (`install_mosh`, step `mosh`, basic; 2026-12-02): client and server
   from distro packages (Debian/Ubuntu, Fedora, EL9 from EPEL, AL2 from
   EPEL 7 through `amazon-linux-extras install epel`, macOS brew). AL2023

@@ -246,7 +246,7 @@ check_debuggers() {
     # and .gdb.py (ignore-errors).
     out="$(gdb -batch -ex 'show startup-with-shell' -ex 'help ignore-errors' -ex 'help context' 2>&1 || true)"
     if [[ "$out" == *"shell to start subprocesses is off"* && "$out" == *"Print context window"* \
-        && "$out" != *"Undefined command"* && "$out" != *"No such file"* ]]; then
+        && "$out" != *"Undefined command"* && "$out" != *"No such file"* && "$out" != *Warning* ]]; then
         ok "gdb loads .gdbinit, .gdbinit.local, .gdb.py"
     else
         fail "gdb with the init files: $out"

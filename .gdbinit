@@ -2987,7 +2987,7 @@ define step_to_call
 
     set logging file /dev/null
     set logging redirect on
-    set logging on
+    logging-enabled on
 
     set $_cont = 1
     while ($_cont > 0)
@@ -2998,7 +2998,7 @@ define step_to_call
         end
     end
 
-    set logging off
+    logging-enabled off
 
     if ($_saved_ctx > 0)
         context
@@ -3009,12 +3009,12 @@ define step_to_call
 
     set logging file ~/gdb.txt
     set logging redirect off
-    set logging on
+    logging-enabled on
 
     printf "step_to_call command stopped at:\n  "
     x/i $pc
     printf "\n"
-    set logging off
+    logging-enabled off
 
 end
 document step_to_call
@@ -3037,8 +3037,8 @@ define trace_calls
 
     set logging overwrite on
     set logging file ~/gdb_trace_calls.txt
-    set logging on
-    set logging off
+    logging-enabled on
+    logging-enabled off
     set logging overwrite off
 
     while ($_nest > 0)
@@ -3055,7 +3055,7 @@ define trace_calls
         if ($INSN_TYPE == 3)
             set logging file ~/gdb_trace_calls.txt
             set logging redirect off
-            set logging on
+            logging-enabled on
 
             set $x = $_nest - 2
             while ($x > 0)
@@ -3065,13 +3065,13 @@ define trace_calls
             x/i $pc
         end
 
-        set logging off
+        logging-enabled off
         set logging file /dev/null
         set logging redirect on
-        set logging on
+        logging-enabled on
         stepi
         set logging redirect off
-        set logging off
+        logging-enabled off
     end
 
     set $SHOW_CONTEXT = $_saved_ctx
@@ -3096,7 +3096,7 @@ define trace_run
     set logging overwrite on
     set logging file ~/gdb_trace_run.txt
     set logging redirect on
-    set logging on
+    logging-enabled on
     set $_nest = 1
 
     while ( $_nest > 0 )
@@ -3119,7 +3119,7 @@ define trace_run
     set $SHOW_CONTEXT = $_saved_ctx
     set $SHOW_NEST_INSN = 0
     set logging redirect off
-    set logging off
+    logging-enabled off
 
     # clean up trace file
     shell  grep -v ' at ' ~/gdb_trace_run.txt > ~/gdb_trace_run.1
@@ -3137,11 +3137,11 @@ define entry_point
 
 	set logging redirect on
 	set logging file /tmp/gdb-entry_point
-	set logging on
+	logging-enabled on
 
 	info files
 
-	set logging off
+	logging-enabled off
 
 	shell entry_point="$(/usr/bin/grep 'Entry point:' /tmp/gdb-entry_point | /usr/bin/awk '{ print $3 }')"; echo "$entry_point"; echo 'set $entry_point_address = '"$entry_point" > /tmp/gdb-entry_point
 	source /tmp/gdb-entry_point
@@ -3165,17 +3165,17 @@ define objc_symbols
 
 	set logging redirect on
 	set logging file /tmp/gdb-objc_symbols
-	set logging on
+	logging-enabled on
 
 	info target
 
-	set logging off
+	logging-enabled off
     # XXX: define paths for objc-symbols and SymTabCreator
 	shell target="$(/usr/bin/head -1 /tmp/gdb-objc_symbols | /usr/bin/head -1 | /usr/bin/awk -F '\"' '{ print $2 }')"; objc-symbols "$target" | SymTabCreator -o /tmp/gdb-symtab
 
-	set logging on
+	logging-enabled on
 	add-symbol-file /tmp/gdb-symtab
-	set logging off
+	logging-enabled off
     shell /bin/rm -f /tmp/gdb-objc_symbols
 end
 document objc_symbols

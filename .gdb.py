@@ -28,3 +28,22 @@ class IsValid (gdb.Function):
             return 1
 
 IsValid ()
+
+class LoggingEnabledCommand (gdb.Command):
+    """Turn logging on or off: logging-enabled on|off.
+gdb 12+ deprecates `set logging on|off` (a warning at each start, for the
+lines in .gdbinit's defines); gdb 8 (AL2) has no `set logging enabled`."""
+
+    def __init__ (self):
+        super (LoggingEnabledCommand, self).__init__ ("logging-enabled",
+                                                      gdb.COMMAND_SUPPORT)
+        try:
+            gdb.parameter ("logging enabled")
+            self.prefix = "set logging enabled "
+        except RuntimeError:
+            self.prefix = "set logging "
+
+    def invoke (self, arg, from_tty):
+        gdb.execute (self.prefix + arg, from_tty)
+
+LoggingEnabledCommand ()
