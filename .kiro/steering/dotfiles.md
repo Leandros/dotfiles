@@ -40,7 +40,7 @@ if it is not in context.
 
 | File | Area |
 |---|---|
-| `bootstrap-tools.md` | CLI and dev tool installs: KVM/libvirt, mosh, tree-sitter, yazi, man pages and zsh completions, difftastic, gh, AWS CLI, OpenTofu, Rust, rust-analyzer, sudo PATH, macOS and Homebrew; lspmux check |
+| `bootstrap-tools.md` | CLI and dev tool installs: KVM/libvirt, gdb and lldb, mosh, tree-sitter, yazi, man pages and zsh completions, difftastic, gh, AWS CLI, OpenTofu, Rust, rust-analyzer, sudo PATH, macOS and Homebrew; lspmux check |
 | `desktop.md` | both desktops: Zoom, RHEL 10 (GNOME apps, keyboard), Tailscale, blueman, Sunshine, ssh, Syncthing, EasyEffects, desktop apps, nmrs-gui, kmscon; shared i3/sway keys (screenshot, ws-pick, scratchpad, dropdown) |
 | `power.md` | idle (idle-timeout, idle-why, caffeinate), pwr and power modes, tuned-ppd, fans, sleep hooks |
 | `x11-i3.md` | i3 and X: kb, xremap, xrdp, two X sessions, floating windows, i3status, `.xprofile`, Qt and DPI scaling, autorandr, media keys; picom, lxpolkit, EL9 gaps, CopyQ, wmfocus, rrandr; X test recipe |
@@ -71,6 +71,7 @@ and `paths` with the same list; a link
 | `bin/fzf-cache` | `~/bin`, link, always |
 | `git/difftastic.gitconfig` | `~/.config/git/difftastic.gitconfig`, link, devtools (`install_difftastic`); `.gitconfig` includes it (git skips a missing include), so `diff.external = difft` only where difft is installed |
 | `.lesskey` | `~/.lesskey`, link, always (`install_lesskey` in `link_dotfiles`); less < 582 also gets `~/.less` compiled by `lesskey` |
+| `.gdbinit`, `.gdbinit.local`, `.gdb.py`, `.lldbinit` | `$HOME`, links, devtools (`install_debuggers`); `.gdbinit` sources the other two gdb files |
 | `bin/{pbcopy,pbpaste}` | `~/bin`, links, Linux (macOS has its own) |
 | `.config/{sway,fuzzel,sway-easyfocus}`, `.config/systemd/user/sway-session.target`, `xkb` (as `~/.config/xkb`) | `$HOME`, links, desktop-wayland only |
 | `bin/{wm-msg,sway-autostart,kanshi-save,clip-pick,vmware-ungrab}` | `~/bin`, links; `wm-msg` also for desktop (the eww scripts and i3status-kb use it) |
@@ -120,7 +121,7 @@ Report, Main.
   the prompt still runs), `BOOTSTRAP_DPI_SCALE`, `BOOTSTRAP_NONINTERACTIVE=1`,
   `BOOTSTRAP_DOTFILES_REPO`, `BOOTSTRAP_DOTFILES_REF`.
 - Categories: `basic` always; `devtools` (lazygit, gh, difftastic, direnv, just, typst, stylua, aws, tofu,
-  rust-analyzer, lspmux, codelldb, KVM/libvirt), `desktop` (the Xorg/i3 desktop) and `desktop-wayland`
+  rust-analyzer, lspmux, codelldb, gdb, lldb, KVM/libvirt), `desktop` (the Xorg/i3 desktop) and `desktop-wayland`
   (sway, Fedora 43+ only: `wayland_supported`) and `business` (Zoom, Tailscale; the
   desktop's distros, `xorg_supported || desktop_apps_only`, needs no desktop category) are
   optional; both desktops

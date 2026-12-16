@@ -558,7 +558,7 @@ category_selected() {
 
 category_label() {
     case "$1" in
-        devtools) echo "dev tools (lazygit, gh, difftastic, direnv, just, typst, rust-analyzer, lspmux, codelldb)" ;;
+        devtools) echo "dev tools (lazygit, gh, difftastic, direnv, just, typst, rust-analyzer, lspmux, codelldb, gdb, lldb)" ;;
         desktop)
             if desktop_apps_only; then
                 echo "desktop apps (GNOME, no X11)"
@@ -1578,6 +1578,55 @@ install_codelldb() {
     mkdir -p "$(dirname "$dir")"
     mv "$unpack/extension" "$dir"
     echo "$CODELLDB_VERSION" > "$version_file"
+}
+
+# =============================================================================
+# Debuggers
+# =============================================================================
+# Debian's and Ubuntu's lldb 14 look for their Python module in
+# /usr/lib/local/lib/python3.X/dist-packages (`lldb -P`); the package puts
+# it in /usr/lib/llvm-14/lib/python3.X/dist-packages. Without a link, each
+# start prints a traceback and `script` fails.
+link_lldb_python() {
+    local want major real
+    want="$(lldb -P 2>/dev/null)" || return 0
+    [[ -e "$want/lldb" ]] && return
+    major="$(lldb --version 2>/dev/null | sed -n 's/.*lldb version \([0-9]*\).*/\1/p')"
+    real="/usr/lib/llvm-$major/lib/${want##*/lib/}/lldb"
+    if [[ ! -d "$real" ]]; then
+        warn "lldb: no Python module in $real"
+        return 0
+    fi
+    $SUDO mkdir -p "$want"
+    $SUDO ln -sfn "$real" "$want/lldb"
+}
+
+# gdb and lldb with the repo's init files (.gdbinit sources .gdbinit.local
+# and .gdb.py). AL2 has no lldb package. macOS: lldb comes with the Command
+# Line Tools, which Homebrew needs; Homebrew's gdb does not run on Apple
+# Silicon.
+install_debuggers() {
+    case "$DISTRO" in
+        debian|ubuntu)
+            $SUDO env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends gdb lldb
+            link_lldb_python
+            ;;
+        fedora|rhel|amzn2023)
+            $SUDO dnf install -y -q gdb lldb
+            ;;
+        amzn2)
+            $SUDO yum install -y -q gdb
+            warn "lldb: no package for Amazon Linux 2, skipping"
+            ;;
+        macos)
+            warn "gdb: Homebrew's gdb does not run on Apple Silicon, skipping"
+            ;;
+    esac
+
+    local file
+    for file in .gdbinit .gdbinit.local .gdb.py .lldbinit; do
+        link "$DOTFILES_DIR/$file" "$HOME/$file"
+    done
 }
 
 # =============================================================================
@@ -3552,6 +3601,12 @@ report() {
         print_version rust-analyzer "$CARGO_HOME_DIR/bin/rust-analyzer" --version
         print_version lspmux lspmux --version
         print_version codelldb cat "$(codelldb_dir)/.bootstrap-version"
+        if [[ "$OS" != macos ]]; then
+            print_version gdb bash -c 'gdb --version | sed -n 1p'
+        fi
+        if [[ "$DISTRO" != amzn2 ]]; then
+            print_version lldb bash -c 'lldb --version | sed -n 1p'
+        fi
         if command -v virsh >/dev/null; then
             print_version libvirt virsh --version
         fi
@@ -3643,6 +3698,7 @@ run_all() {
     step eza install_eza
     category_step devtools lspmux setup_lspmux
     category_step devtools virt install_virt
+    category_step devtools debuggers install_debuggers
     step sshd install_sshd_conf
     step mosh install_mosh
     step node install_node

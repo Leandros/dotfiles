@@ -1,7 +1,7 @@
 ---
 inclusion: fileMatch
-fileMatchPattern: ["bootstrap.sh", "test/bootstrap/**", "lspmux.service", "git/**", "test/mosh/**", "test/rust-analyzer/**", "test/brew-packages/**", "test/just-completion/**", "test/fetch/**", ".gitconfig"]
-paths: ["bootstrap.sh", "test/bootstrap/**", "lspmux.service", "git/**", "test/mosh/**", "test/rust-analyzer/**", "test/brew-packages/**", "test/just-completion/**", "test/fetch/**", ".gitconfig"]
+fileMatchPattern: ["bootstrap.sh", "test/bootstrap/**", "lspmux.service", "git/**", "test/mosh/**", "test/rust-analyzer/**", "test/brew-packages/**", "test/just-completion/**", "test/fetch/**", ".gitconfig", "test/debuggers/**", ".gdbinit", ".gdbinit.local", ".gdb.py", ".lldbinit"]
+paths: ["bootstrap.sh", "test/bootstrap/**", "lspmux.service", "git/**", "test/mosh/**", "test/rust-analyzer/**", "test/brew-packages/**", "test/just-completion/**", "test/fetch/**", ".gitconfig", "test/debuggers/**", ".gdbinit", ".gdbinit.local", ".gdb.py", ".lldbinit"]
 ---
 
 # bootstrap.sh: CLI and dev tools
@@ -24,6 +24,25 @@ Topic file of the dotfiles steering; `dotfiles.md` has the workflow, bootstrap a
   0666 on Fedora) through `add_user_to_group` (also xremap's `input`).
   No k3d/kubectl (the user's choice). verify checks the tools and groups;
   no `virsh` without devtools.
+- gdb and lldb (`install_debuggers`, step `debuggers`, devtools;
+  2026-12-16): distro packages (Debian/Ubuntu, Fedora, EL9, Alma 10,
+  AL2023: gdb 12-18, lldb 14-23). AL2 has no lldb package (gdb 8.0.1
+  only, with a warning); macOS: lldb comes with the Command Line Tools,
+  Homebrew's gdb does not run on Apple Silicon (a warning, no gdb).
+  CodeLLDB bundles its own liblldb, not an `lldb` command. Debian 12's
+  and Ubuntu 22.04's lldb 14 look for their Python module in
+  `/usr/lib/local/lib/python3.X/dist-packages` (`lldb -P`); the package
+  has it in `/usr/lib/llvm-14/lib/python3.X/dist-packages`, so each start
+  printed a traceback (`No module named 'lldb.embedded_interpreter'`) and
+  `script` failed; `python3-lldb` does not help. `link_lldb_python`
+  links the module there (root-owned link). Links `~/.gdbinit` (2013's
+  gdbinit 8.0.5, which sources `~/.gdbinit.local` and `~/.gdb.py`),
+  `~/.gdbinit.local`, `~/.gdb.py`, `~/.lldbinit`. gdb 12+ prints two
+  warnings at each start: `.gdbinit`'s `step_to_call` and `trace_calls`
+  use `set logging on/off` (deprecated for `set logging enabled`, which
+  gdb 8 lacks). Test: `test/debuggers/test.sh` (stubs); verify.sh
+  `check_debuggers` (gdb runs `context` and `ignore-errors`, lldb reads
+  `.lldbinit` and runs `script`).
 - mosh (`install_mosh`, step `mosh`, basic; 2026-12-02): client and server
   from distro packages (Debian/Ubuntu, Fedora, EL9 from EPEL, AL2 from
   EPEL 7 through `amazon-linux-extras install epel`, macOS brew). AL2023

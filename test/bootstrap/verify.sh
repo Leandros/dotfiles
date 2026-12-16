@@ -235,6 +235,37 @@ check_virt() {
     done
 }
 
+# gdb and lldb with the repo's init files. AL2 has no lldb package.
+check_debuggers() {
+    local file out
+    check_version gdb "GNU gdb" gdb --version
+    for file in .gdbinit .gdbinit.local .gdb.py .lldbinit; do
+        check_link "$HOME/$file" "$D/$file"
+    done
+    # .gdbinit defines `context` and sources .gdbinit.local (startup-with-shell)
+    # and .gdb.py (ignore-errors).
+    out="$(gdb -batch -ex 'show startup-with-shell' -ex 'help ignore-errors' -ex 'help context' 2>&1 || true)"
+    if [[ "$out" == *"shell to start subprocesses is off"* && "$out" == *"Print context window"* \
+        && "$out" != *"Undefined command"* && "$out" != *"No such file"* ]]; then
+        ok "gdb loads .gdbinit, .gdbinit.local, .gdb.py"
+    else
+        fail "gdb with the init files: $out"
+    fi
+    if [[ $is_al2 -eq 1 ]]; then
+        ok "no lldb package on AL2"
+        return
+    fi
+    check_version lldb "lldb version" lldb --version
+    # Debian's and Ubuntu's lldb 14 print a traceback without bootstrap's
+    # link to its Python module.
+    out="$(lldb -b -o 'settings show target.x86-disassembly-flavor' -o 'script print(40 + 2)' 2>&1 || true)"
+    if [[ "$out" == *"flavor (enum) = intel"* && "$out" == *$'\n42'* && "$out" != *Traceback* ]]; then
+        ok "lldb loads .lldbinit, its Python works"
+    else
+        fail "lldb: $out"
+    fi
+}
+
 # Dev tools: only with the devtools category.
 check_devtools() {
     if [[ $virt_expected -eq 1 ]]; then
@@ -302,6 +333,7 @@ check_devtools() {
     else
         fail "codelldb missing or not runnable in $codelldb_dir"
     fi
+    check_debuggers
 
     # lspmux: owner-only Unix socket, no TCP port, service enabled.
     local lspmux_dir="$HOME/.local/state/lspmux"
@@ -393,6 +425,7 @@ check_no_devtools() {
         /usr/local/bin/just /usr/local/bin/typst /usr/local/bin/stylua \
         /usr/local/bin/aws /usr/local/aws-cli /usr/local/bin/tofu \
         "$HOME/.config/lazygit/config.yml" "$HOME/.config/lspmux/config.toml" \
+        "$HOME/.gdbinit" "$HOME/.gdbinit.local" "$HOME/.gdb.py" "$HOME/.lldbinit" \
         /etc/systemd/system/lspmux.service "$HOME/.local/share/nvim/lazy/vimspector/gadgets/linux/CodeLLDB"; do
         check_absent devtools "$path"
     done
