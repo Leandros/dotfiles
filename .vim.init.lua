@@ -449,6 +449,21 @@ local function smap(lhs, rhs, opts)
   local opts_ = vim.tbl_deep_extend("keep", { noremap = false }, opts or {})
   vim.keymap.set("s", lhs, rhs, opts_)
 end
+--- Give which-key labels to maps that a plugin set without a `desc`; else
+--- which-key shows the rhs (`<Plug>Csurround`). Call it after the plugin
+--- set them (lazy.nvim `config`).
+---@param labels { [1]: string, [2]: string, [3]: string }[] Mode, lhs, label
+local function label_maps(labels)
+  for _, label in ipairs(labels) do
+    local map = vim.fn.maparg(label[2], label[1], false, true)
+    -- Another version of the plugin may not set the map.
+    if map.lhs then
+      map.desc = label[3]
+      -- The dict form keeps a map of several modes (`v`) as one map.
+      vim.fn.mapset(map)
+    end
+  end
+end
 
 -- Keybindings are set below the lazy.nvim invocation
 
@@ -647,7 +662,7 @@ vim.api.nvim_create_user_command("P4", ":cexpr system('p4.py <args> '.expand('%:
 })
 
 -- Change current working directory
-nnoremap(",cd", ":cd %:p:h<CR>:pwd<CR>")
+nnoremap(",cd", ":cd %:p:h<CR>:pwd<CR>", { desc = "Change directory to the file's directory" })
 
 -- Never mess when file opened without sudo.
 -- Previous: cmap w!! w !sudo tee % >/dev/null
@@ -762,8 +777,8 @@ vim.api.nvim_create_user_command("DoWindowSwap", function()
   vim.cmd("hide buf" .. markedbuf)
 end, { bang = true })
 
-nnoremap("<Leader>m", ":MarkWindowSwap<CR>", { silent = true })
-nnoremap("<Leader>u", ":DoWindowSwap<CR>", { silent = true })
+nnoremap("<Leader>m", ":MarkWindowSwap<CR>", { silent = true, desc = "Mark window to swap" })
+nnoremap("<Leader>u", ":DoWindowSwap<CR>", { silent = true, desc = "Swap with the marked window" })
 
 -- Zoom the current window like tmux prefix+z: maximise it, and restore the
 -- previous layout on the next press. The layout is kept per tab page and is
@@ -797,7 +812,7 @@ vim.api.nvim_create_user_command("CloseBuffers", function()
   if curr < last then vim.cmd("silent! execute " .. (curr + 1) .. "," .. last .. "bd") end
 end, { bang = true })
 
-nnoremap("<Leader>w", ":CloseBuffers<CR>", { silent = true })
+nnoremap("<Leader>w", ":CloseBuffers<CR>", { silent = true, desc = "Close all other buffers" })
 
 -- ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 -- ┃               Close all floating windows                ┃
@@ -1744,10 +1759,46 @@ local spec = {
   { "AndrewRadev/bufferize.vim" },
   { "nvim-lua/plenary.nvim" },
   { "rcarriga/nvim-notify" },
-  { "tpope/vim-commentary" },
+  {
+    "tpope/vim-commentary",
+    config = function()
+      label_maps({
+        { "n", "gc", "Comment on/off (motion)" },
+        { "x", "gc", "Comment on/off" },
+        { "o", "gc", "A comment" },
+        { "n", "gcc", "Comment line on/off" },
+        { "n", "gcu", "Uncomment adjacent lines" },
+      })
+    end,
+  },
   -- { "tpope/vim-repeat" " remaps <c-r> },
-  { "tpope/vim-surround" },
-  { "tpope/vim-speeddating" },
+  {
+    "tpope/vim-surround",
+    config = function()
+      label_maps({
+        { "n", "ys", "Add surround (motion)" },
+        { "n", "yss", "Surround the line" },
+        { "n", "yS", "Add surround on own lines (motion)" },
+        { "n", "ySs", "Surround the line on own lines" },
+        { "n", "ySS", "Surround the line on own lines" },
+        { "n", "cs", "Change surround" },
+        { "n", "cS", "Change surround, text on own lines" },
+        { "n", "ds", "Delete surround" },
+        { "x", "gS", "Surround the selection" },
+        { "i", "<C-g>s", "Insert surround" },
+        { "i", "<C-g>S", "Insert surround on own lines" },
+      })
+    end,
+  },
+  {
+    "tpope/vim-speeddating",
+    config = function()
+      label_maps({
+        { "n", "d<C-a>", "Time under cursor to now (UTC)" },
+        { "n", "d<C-x>", "Time under cursor to now (local)" },
+      })
+    end,
+  },
   { "will133/vim-dirdiff" },
   {
     "Konfekt/FastFold",
@@ -1772,10 +1823,31 @@ local spec = {
           })
         end,
       })
+
+      local labels = { { "n", "zuz", "Update folds" } }
+      for _, mode in ipairs({ "n", "x", "o" }) do
+        vim.list_extend(labels, {
+          { mode, "zj", "Start of next fold" },
+          { mode, "zk", "End of previous fold" },
+          { mode, "[z", "Start of open fold" },
+          { mode, "]z", "End of open fold" },
+        })
+      end
+      label_maps(labels)
     end,
   },
   { "mhinz/vim-grepper" },
-  { "maxbrunsfeld/vim-yankstack" },
+  {
+    "maxbrunsfeld/vim-yankstack",
+    config = function()
+      label_maps({
+        { "n", "gp", "Paste after, cursor after it" },
+        { "n", "gP", "Paste before, cursor after it" },
+        { "x", "gp", "Paste over, cursor after it" },
+        { "x", "gP", "Paste over, cursor after it" },
+      })
+    end,
+  },
   {
     "mg979/vim-visual-multi",
     branch = "master",
@@ -1981,8 +2053,8 @@ local spec = {
   {
     "junegunn/vim-easy-align",
     config = function()
-      vim.keymap.set("x", "ga", "<Plug>(EasyAlign)", { noremap = false })
-      vim.keymap.set("n", "ga", "<Plug>(EasyAlign)", { noremap = false })
+      vim.keymap.set("x", "ga", "<Plug>(EasyAlign)", { noremap = false, desc = "Align (EasyAlign)" })
+      vim.keymap.set("n", "ga", "<Plug>(EasyAlign)", { noremap = false, desc = "Align (EasyAlign)" })
     end,
   },
   { "junegunn/vim-peekaboo" },
@@ -1990,6 +2062,13 @@ local spec = {
     "MattesGroeger/vim-bookmarks",
     config = function()
       vim.g.bookmark_no_default_key_mappings = 1
+      -- The plugin was sourced before this setting: its defaults are set.
+      label_maps({
+        { "n", "mc", "Clear" },
+        { "n", "mp", "Prev" },
+        { "n", "mkk", "Move Up" },
+        { "n", "mjj", "Move Down" },
+      })
       ---@diagnostic disable-next-line: redefined-local
       local autocmd = vim.api.nvim_create_autocmd -- Create autocommand
       local mark_bindings = {
@@ -2048,6 +2127,14 @@ local spec = {
       for _, kb in ipairs(ej_bindings) do
         vim.keymap.set(kb[1], kb[2], kb[3], { noremap = false, silent = true, desc = kb[4] })
       end
+
+      -- The plugin maps <C-i>: a <Tab> label would make a second map.
+      label_maps({
+        { "n", "g<C-o>", "EJ: Jump Older (Local)" },
+        { "n", "g<C-i>", "EJ: Jump Newer (Local)" },
+        { "n", "<Leader><C-o>", "EJ: Jump Older (Other Buffer)" },
+        { "n", "<Leader><C-i>", "EJ: Jump Newer (Other Buffer)" },
+      })
     end,
   },
 
@@ -3377,6 +3464,13 @@ local spec = {
         vim.keymap.set(kb[1], kb[2], kb[3], { noremap = false, silent = true, desc = kb[4] })
       end
 
+      -- Set by vimspector_enable_mappings = "HUMAN".
+      label_maps({
+        { "n", "<Leader><F5>", "Launch Debugger" },
+        { "n", "<Leader><F8>", "Run To Cursor" },
+        { "n", "<Leader><F9>", "Toggle Conditional Breakpoint" },
+      })
+
       -- Create custom telescope picker with all vimspector commands.
       local pickers = require("telescope.pickers")
       local finders = require("telescope.finders")
@@ -3439,7 +3533,7 @@ local spec = {
           :find()
       end
 
-      vim.keymap.set("n", "<Leader>ab", ":call v:lua.dap_actions_picker()<CR>")
+      vim.keymap.set("n", "<Leader>ab", ":call v:lua.dap_actions_picker()<CR>", { desc = "All debugger actions" })
     end,
   }, -- end vimspector
 
@@ -3460,7 +3554,7 @@ local spec = {
     config = function(_, opts)
       require("trouble").setup(opts)
 
-      nnoremap("<Leader>xd", "<cmd>Trouble diagnostics toggle<CR>")
+      nnoremap("<Leader>xd", "<cmd>Trouble diagnostics toggle<CR>", { desc = "Diagnostics list on/off (Trouble)" })
     end,
   }, -- end trouble
 
@@ -4145,9 +4239,9 @@ local spec = {
         enabled = true,
       })
 
-      nnoremap("<Leader>ng", "<cmd>lua require('neogen').generate()<cr>")
-      nnoremap("<Leader>nf", "<cmd>lua require('neogen').generate({ type = 'file' })<cr>")
-      nnoremap("<Leader>nc", "<cmd>lua require('neogen').generate({ type = 'class' })<cr>")
+      nnoremap("<Leader>ng", "<cmd>lua require('neogen').generate()<cr>", { desc = "Doc comment here" })
+      nnoremap("<Leader>nf", "<cmd>lua require('neogen').generate({ type = 'file' })<cr>", { desc = "Doc comment for the file" })
+      nnoremap("<Leader>nc", "<cmd>lua require('neogen').generate({ type = 'class' })<cr>", { desc = "Doc comment for the class" })
     end,
   }, -- end neogen
 
@@ -5386,16 +5480,16 @@ nnoremap("b", "<Left>")
 nnoremap("r", "<Up>")
 nnoremap("n", "<Down>")
 nnoremap("s", "<Right>")
-nnoremap("gn", "gj")
-nnoremap("gr", "gk")
+nnoremap("gn", "gj", { desc = "Down by screen line" })
+nnoremap("gr", "gk", { desc = "Up by screen line" })
 
 -- Visual and Select Mode remaps.
 vnoremap("b", "<Left>")
 vnoremap("r", "<Up>")
 vnoremap("n", "<Down>")
 vnoremap("s", "<Right>")
-vnoremap("gn", "gj")
-vnoremap("gr", "gk")
+vnoremap("gn", "gj", { desc = "Down by screen line" })
+vnoremap("gr", "gk", { desc = "Up by screen line" })
 
 -- Move half page up / down
 nnoremap("(", "<C-D>")
@@ -5421,10 +5515,10 @@ nnoremap("<C-b>", "<C-W>h")
 nnoremap("<C-s>", "<C-W>l")
 
 -- Split moving
-nnoremap("<C-W>B", "<C-W>H")
-nnoremap("<C-W>N", "<C-W>J")
-nnoremap("<C-W>R", "<C-W>K")
-nnoremap("<C-W>S", "<C-W>L")
+nnoremap("<C-W>B", "<C-W>H", { desc = "Move window to the far left" })
+nnoremap("<C-W>N", "<C-W>J", { desc = "Move window to the bottom" })
+nnoremap("<C-W>R", "<C-W>K", { desc = "Move window to the top" })
+nnoremap("<C-W>S", "<C-W>L", { desc = "Move window to the far right" })
 
 -- Split resizing
 nnoremap("!", ":vertical resize -5<CR>")
@@ -5433,9 +5527,9 @@ nnoremap("<", ":resize +5<CR>")
 nnoremap(">", ":resize -5<CR>")
 
 -- Even out splits
-nnoremap("<C-y>w", "<C-W>=")
-nnoremap("<C-y>m", "<C-W>_")
-nnoremap("<C-y>t", "<C-W>T")
+nnoremap("<C-y>w", "<C-W>=", { desc = "All windows equal size" })
+nnoremap("<C-y>m", "<C-W>_", { desc = "Maximum height" })
+nnoremap("<C-y>t", "<C-W>T", { desc = "Move window to a new tab" })
 nnoremap("<C-y>l", toggle_zoom, { silent = true, desc = "Zoom window (toggle)" })
 
 -- Split Creating
@@ -5452,39 +5546,56 @@ nnoremap("<C-q>", ":BD<CR>")
 nnoremap("Y", "y$")
 
 -- Jump back in time
-nnoremap("<Leader>.", "<C-t>")
+nnoremap("<Leader>.", "<C-t>", { desc = "Back in the tag stack" })
 
 -- =============================================================================
 -- Tab navigation
 -- =============================================================================
 nnoremap("<C-u>", ":echo 'nothing happened ...'<CR>")
-nnoremap("<C-u>b", ":tabprevious<CR>")
-nnoremap("<C-u>s", ":tabnext<CR>")
-nnoremap("<C-u>n", ":tabedit<CR>")
-nnoremap("<C-u>c", ":tabclose<CR>")
-nnoremap("<C-u>1", "1gt")
-nnoremap("<C-u>2", "2gt")
-nnoremap("<C-u>3", "3gt")
-nnoremap("<C-u>4", "4gt")
-nnoremap("<C-u>5", "5gt")
-nnoremap("<C-u>6", "6gt")
+nnoremap("<C-u>b", ":tabprevious<CR>", { desc = "Previous tab" })
+nnoremap("<C-u>s", ":tabnext<CR>", { desc = "Next tab" })
+nnoremap("<C-u>n", ":tabedit<CR>", { desc = "New tab" })
+nnoremap("<C-u>c", ":tabclose<CR>", { desc = "Close tab" })
+nnoremap("<C-u>1", "1gt", { desc = "Tab 1" })
+nnoremap("<C-u>2", "2gt", { desc = "Tab 2" })
+nnoremap("<C-u>3", "3gt", { desc = "Tab 3" })
+nnoremap("<C-u>4", "4gt", { desc = "Tab 4" })
+nnoremap("<C-u>5", "5gt", { desc = "Tab 5" })
+nnoremap("<C-u>6", "6gt", { desc = "Tab 6" })
 
 -- Tab switching.
-nnoremap("<Leader>1", "1gt")
-nnoremap("<Leader>2", "2gt")
-nnoremap("<Leader>3", "3gt")
-nnoremap("<Leader>4", "4gt")
-nnoremap("<Leader>5", "5gt")
-nnoremap("<Leader>6", "6gt")
-nnoremap("<Leader>7", "7gt")
-nnoremap("<Leader>8", "8gt")
-nnoremap("<Leader>9", "9gt")
+nnoremap("<Leader>1", "1gt", { desc = "Tab 1" })
+nnoremap("<Leader>2", "2gt", { desc = "Tab 2" })
+nnoremap("<Leader>3", "3gt", { desc = "Tab 3" })
+nnoremap("<Leader>4", "4gt", { desc = "Tab 4" })
+nnoremap("<Leader>5", "5gt", { desc = "Tab 5" })
+nnoremap("<Leader>6", "6gt", { desc = "Tab 6" })
+nnoremap("<Leader>7", "7gt", { desc = "Tab 7" })
+nnoremap("<Leader>8", "8gt", { desc = "Tab 8" })
+nnoremap("<Leader>9", "9gt", { desc = "Tab 9" })
 
 vim.cmd("cabbrev tabv tab sview +setlocal nomodifiable")
 
 -- Profiling
-nnoremap("<leader>sP", ":Inspect<CR>")
+nnoremap("<leader>sP", ":Inspect<CR>", { desc = "Highlight groups under the cursor" })
 
 -- Folding
-nnoremap("z(", "zj")
-nnoremap("z)", "zk")
+nnoremap("z(", "zj", { desc = "Next fold" })
+nnoremap("z)", "zk", { desc = "Previous fold" })
+
+-- matchit comes with nvim and loads after this file. Normal mode has
+-- which-key's labels for the built-in keys.
+vim.api.nvim_create_autocmd("VimEnter", {
+  once = true,
+  callback = function()
+    local labels = { { "x", "a%", "Around matching group" } }
+    for _, mode in ipairs({ "x", "o" }) do
+      vim.list_extend(labels, {
+        { mode, "g%", "Previous match" },
+        { mode, "[%", "Previous unmatched group" },
+        { mode, "]%", "Next unmatched group" },
+      })
+    end
+    label_maps(labels)
+  end,
+})

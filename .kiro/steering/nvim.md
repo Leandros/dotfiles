@@ -252,6 +252,19 @@ Topic file of the dotfiles steering; `dotfiles.md` has the workflow, bootstrap a
   which-key drops while no map is under them. `<CR>` (Toggle Mappings)
   maps VM's keys again without labels (read in VM's code, not tested).
   Test: `test/nvim-visual-multi/test.sh`.
+- which-key labels (2026-12-16): every map under a prefix has a `desc`;
+  without one which-key shows the rhs (`1gt`, `<Plug>Csurround`) or a
+  built-in key's preset label (`gn` showed "Search forwards and select"
+  for the config's `gj`). A map's own `desc` beats a preset; a `wk.add`
+  spec's label beats the map's. Plugins' maps without one get it from
+  `label_maps` (`maparg` + one-argument `mapset`, which keeps a `v` map one
+  map) in the plugin's `config`; matchit (nvim's own, loads after the
+  config) at VimEnter. EnhancedJumps maps `<C-i>`: label that lhs, a
+  `<Tab>` one makes a second map. vim-bookmarks' `mc`, `mp`, `mkk`, `mjj`
+  exist because `bookmark_no_default_key_mappings` is set in `config`,
+  after the plugin was sourced. Test: `test/nvim-which-key-labels/test.sh`
+  (`nvim -V1`, so `maparg()` gives the file of Lua maps; presets count only
+  for plugin maps; global maps only, buffer-local ones need their buffers).
 
 ## Package quirks
 
