@@ -333,6 +333,7 @@ which-key shows the possible next keys after a short wait.
 | Key | Action |
 |---|---|
 | `Ctrl+g` | Select word under cursor; again: add next match |
+| `Ctrl+g` (visual) | Select the selected text, also inside words; again: add next match |
 | `Ctrl+h` / `Ctrl+l` | Add cursor down / up |
 
 With cursors active:
@@ -341,12 +342,51 @@ With cursors active:
 |---|---|
 | `h` / `l` | Add next / previous match |
 | `]` / `[` | Go to next / previous cursor |
+| `Ctrl+f` / `Ctrl+b` | Go to the next / previous cursor a page away |
 | `q` / `Q` | Skip / remove current cursor |
+| `Tab` | Cursors / selections (extend mode) |
+| `b n r s`, `w`, ... | Move every cursor; in extend mode: grow every selection |
+| `Shift+arrow` | Start or grow a selection at every cursor |
+| `Alt+Shift+Left` / `Right` | Move every selection left / right |
+| `M` | Selections across lines on/off |
+| `g/` | Move or extend every cursor to a search match |
+| `i` `a` `I` `A` | Insert at every cursor |
+| `c` / `d` / `y` / `p` | Change / delete / copy / paste at every selection |
 | `u` / `j` | Undo / redo |
 | `Ctrl+a` / `Ctrl+x` | Sequence: first cursor stays, next +1, +2, ... |
 | `g Ctrl+a` / `g Ctrl+x` | Same increment at every cursor |
 | `Enter` | Multi-cursor keys on/off |
 | `Ctrl+c` | Stop |
+
+Commands with the multi-cursor leader `,`. which-key shows them after `,`
+and waits for the key. The floaterm `,` keys are off until the cursors stop.
+Without a selection, a command takes the word at each cursor.
+
+| Key | Action |
+|---|---|
+| `,C` + letter | Case (which-key lists them): `S` SNAKE_UPPERCASE, `s` snake_case, `c` camelCase, `P` PascalCase, `-` dash-case, `.` dot.case, `Space` space case, `t` Title Case, `C` Capitalized, `U` UPPER, `u` lower |
+| `,a` | Align the cursors |
+| `,<` + char / `,>` + pattern | Align by a character / a pattern |
+| `,N` / `,n` | Prepend / append numbers; prompt `start/step/separator`, e.g. `2/2/, ` |
+| `,0N` / `,0n` | Same, starting at 0 |
+| `,t` | Rotate the texts of the selections |
+| `,d` | Duplicate the selections |
+| `,s` / `,f` | Split the selections at / keep the ones that match a pattern |
+| `,e` | Change the selections with a Vim expression |
+| `,m` | Merge overlapping selections |
+| `,L` | At most one cursor per line |
+| `,g` / `,G` + chars | Move every cursor to the typed text on its line / same, remove cursors without a match |
+| `,q` / `,R` | Remove the last cursor / every n-th cursor |
+| `,-` / `,+` | Shrink / grow the selections on both sides |
+| `,z` / `,x` / `,@` | Run a Normal-mode command / Ex command / macro at every cursor |
+| `,v` / `,.` | Run a Visual-mode command / repeat the last change at every cursor |
+| `,Z` / `,X` / `,V` | Run the last Normal / Ex / Visual command again |
+| `,w` / `,c` | Whole-word search on/off / cycle case sensitivity |
+| `,r` | Rewrite the search to match the current selection |
+| `,r` / `,s` (visual) | Remove the cursors outside / inside the visual selection |
+| `,S` / `` ,` `` | Search menu / tools menu |
+| `,"` | Show the multi-cursor registers |
+| `,Enter` | Work on one selection only, on/off |
 
 ### Windows and tabs
 
@@ -561,7 +601,8 @@ In the Neogit rebase editor, `gr` / `gn` move a commit up / down.
 
 ### Terminal
 
-These also work in a terminal window, except `,t` and `,i`.
+These also work in a terminal window, except `,t` and `,i`. Off while
+multiple cursors are active (`,` is their leader then).
 
 | Key | Action |
 |---|---|

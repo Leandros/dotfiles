@@ -1788,6 +1788,10 @@ local spec = {
 
       vim.g.VM_default_mappings = 0
       vim.g.VM_mouse_mappings = 0
+      -- `\\` (twice Mod3 + c on Bone 2) timed out between its keys; which-key
+      -- waits after `,`. `,` is also floaterm's prefix: see vm_leader_start.
+      local VM_LEADER = ","
+      vim.g.VM_leader = VM_LEADER
       -- See: https://github.com/mg979/vim-visual-multi/issues/241
       vim.g.VM_maps = {
         ["Exit"] = "<C-C>", -- quit VM
@@ -1796,6 +1800,12 @@ local spec = {
         ["Toggle Mappings"] = "<CR>", -- toggle VM buffer mappings
         ["Undo"] = "u",
         ["Redo"] = "j",
+        -- The which-key group `,C` (VM_CASES) shows the targets; VM's menu
+        -- only prompted for a letter.
+        ["Case Conversion Menu"] = "",
+        -- `,` is the leader: as VM's repeat-find motion it would be a full
+        -- map, and which-key would not wait after it.
+        ["Motion ,"] = "",
 
         ["Add Cursor Down"] = "<C-h>",
         ["Add Cursor Up"] = "<C-l>",
@@ -1852,6 +1862,118 @@ local spec = {
           silent! nunmap <buffer> <C-x>
         endfunction
       ]])
+
+      -- Targets of the which-key group `,C`: key, VM's case name, label.
+      local VM_CASES = {
+        { "S", "snake_upper", "SNAKE_UPPERCASE" },
+        { "s", "snake", "snake_case" },
+        { "c", "camel", "camelCase" },
+        { "P", "pascal", "PascalCase" },
+        { "-", "dash", "dash-case" },
+        { ".", "dot", "dot.case" },
+        { "<Space>", "space", "space case" },
+        { "t", "title", "Title Case" },
+        { "C", "capitalize", "Capitalized" },
+        { "U", "upper", "UPPERCASE" },
+        { "u", "lower", "lowercase" },
+      }
+
+      -- which-key labels of VM's leader maps, by <Plug>(VM-<name>). VM's
+      -- maps have none; other names show in lower case.
+      local VM_LABELS = {
+        ["Align"] = "align cursors",
+        ["Align-Char"] = "align by character",
+        ["Align-Regex"] = "align by pattern",
+        ["Numbers"] = "prepend numbers",
+        ["Numbers-Append"] = "append numbers",
+        ["Zero-Numbers"] = "prepend numbers from 0",
+        ["Zero-Numbers-Append"] = "append numbers from 0",
+        ["Alpha-Increase"] = "increase, letters too",
+        ["Alpha-Decrease"] = "decrease, letters too",
+        ["Transpose"] = "rotate selection texts",
+        ["Split-Regions"] = "split at pattern",
+        ["Filter-Regions"] = "keep matches of pattern",
+        ["Transform-Regions"] = "change with expression",
+        ["Remove-Every-n-Regions"] = "remove every n-th cursor",
+        ["Run-Dot"] = "repeat last change",
+        ["Goto-Regex"] = "move cursors to typed text",
+        ["Goto-Regex!"] = "same, remove cursors without match",
+        ["Case-Setting"] = "cycle case sensitivity",
+        ["Rewrite-Last-Search"] = "search current selection",
+        ["Toggle-Single-Region"] = "one selection only on/off",
+        ["Visual-Reduce"] = "remove cursors outside",
+        ["Visual-Subtract"] = "remove cursors inside",
+      }
+
+      local vm_buf = nil
+      local vm_hidden = {} -- global leader maps, put back at exit
+      local vm_groups_added = false
+
+      local function vm_leader_start()
+        vm_buf = vim.api.nvim_get_current_buf()
+
+        -- floaterm's `,` maps would run where VM has no map and show in
+        -- which-key's popup.
+        for _, m in ipairs(vim.api.nvim_get_keymap("n")) do
+          if vim.startswith(m.lhs, VM_LEADER) and not (m.desc or ""):find("which-key-trigger", 1, true) then
+            table.insert(vm_hidden, vim.fn.maparg(m.lhs, "n", false, true))
+            vim.keymap.del("n", m.lhs)
+          end
+        end
+
+        -- Once: each add appends to which-key's specs.
+        if not vm_groups_added then
+          require("which-key").add({
+            { VM_LEADER .. "C", group = "case conversion" },
+            { VM_LEADER .. "0", group = "numbers from 0" },
+          })
+          vm_groups_added = true
+        end
+
+        -- VM maps its keys after this hook.
+        local buf = vm_buf
+        vim.schedule(function()
+          if not vim.api.nvim_buf_is_valid(buf) or not vim.b[buf].visual_multi then return end
+
+          vim.api.nvim_buf_call(buf, function()
+            for _, mode in ipairs({ "n", "x" }) do
+              for _, m in ipairs(vim.api.nvim_buf_get_keymap(buf, mode)) do
+                local name = (m.rhs or ""):match("^<Plug>%(VM%-(.+)%)$")
+                if name and vim.startswith(m.lhs, VM_LEADER) then
+                  local map = vim.fn.maparg(m.lhs, mode, false, true)
+                  map.desc = VM_LABELS[name] or name:gsub("%-", " "):lower()
+                  vim.fn.mapset(mode, false, map)
+                end
+              end
+            end
+          end)
+
+          for _, case in ipairs(VM_CASES) do
+            vim.keymap.set(
+              "n",
+              VM_LEADER .. "C" .. case[1],
+              function() vim.cmd(("call b:VM_Selection.Case.convert('%s')"):format(case[2])) end,
+              { buffer = buf, desc = case[3] }
+            )
+          end
+        end)
+      end
+
+      local function vm_leader_exit()
+        for _, case in ipairs(VM_CASES) do
+          -- Missing when VM exited before vm_leader_start's schedule.
+          pcall(vim.keymap.del, "n", VM_LEADER .. "C" .. case[1], { buffer = vm_buf })
+        end
+
+        for _, map in ipairs(vm_hidden) do
+          vim.fn.mapset("n", false, map)
+        end
+        vm_hidden = {}
+      end
+
+      local group = vim.api.nvim_create_augroup("vm_leader", {})
+      vim.api.nvim_create_autocmd("User", { group = group, pattern = "visual_multi_start", callback = vm_leader_start })
+      vim.api.nvim_create_autocmd("User", { group = group, pattern = "visual_multi_exit", callback = vm_leader_exit })
     end,
   },
 
@@ -4658,23 +4780,42 @@ local spec = {
       vim.keymap.set("n", ",t", ":FloatermNew --wintype=split --height=20<CR>", { silent = true })
       vim.keymap.set("n", ",i", ":FloatermNew --wintype=vsplit --width=90<CR>", { silent = true })
 
-      local wk = require("which-key")
-      wk.add({
-        { ",", group = "floaterm", mode = { "n", "t" } },
-        { ",b", desc = "Previous Terminal", mode = { "n", "t" } },
-        { ",a", desc = "New Terminal", mode = { "n", "t" } },
-        { ",s", desc = "Next Terminal", mode = { "n", "t" } },
-        { ",n", desc = "Toggle Terminal", mode = { "n", "t" } },
-        { ",Q", desc = "Kill Terminal", mode = { "n", "t" } },
-        { ",q", desc = "Hide Terminal", mode = { "n", "t" } },
-        { ",,", desc = "Insert `,`", mode = { "n", "t" } },
-        { ",i", desc = "Split Vertical", mode = { "n", "t" } },
-        { ",t", desc = "Split Horizontal", mode = { "n", "t" } },
-        { ",e", desc = "Go to last terminal", mode = { "n" } },
+      -- Labels on the maps, not as which-key specs: visual-multi (leader `,`)
+      -- removes these maps while it runs, and a spec's label would stay in
+      -- its popup.
+      local labels = {
+        n = {
+          [",b"] = "Previous Terminal",
+          [",a"] = "New Terminal",
+          [",s"] = "Next Terminal",
+          [",n"] = "Toggle Terminal",
+          [",Q"] = "Kill Terminal",
+          [",q"] = "Hide Terminal",
+          [",i"] = "Split Vertical",
+          [",t"] = "Split Horizontal",
+          [",e"] = "Go to last terminal",
+        },
+        t = {
+          [",b"] = "Previous Terminal",
+          [",a"] = "New Terminal",
+          [",s"] = "Next Terminal",
+          [",n"] = "Toggle Terminal",
+          [",Q"] = "Kill Terminal",
+          [",q"] = "Hide Terminal",
+          [",,"] = "Insert `,`",
+          [",d"] = "Normal Mode",
+          [",e"] = "Back to last buffer",
+        },
+      }
+      for mode, maps in pairs(labels) do
+        for lhs, desc in pairs(maps) do
+          local map = vim.fn.maparg(lhs, mode, false, true)
+          map.desc = desc
+          vim.fn.mapset(mode, false, map)
+        end
+      end
 
-        { ",d", desc = "Normal Mode", mode = { "t" } },
-        { ",e", desc = "Back to last buffer", mode = { "t" } },
-      })
+      require("which-key").add({ { ",", group = "floaterm", mode = { "n", "t" } } })
     end,
   }, -- end floaterm
 

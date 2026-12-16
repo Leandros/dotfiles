@@ -234,6 +234,24 @@ Topic file of the dotfiles steering; `dotfiles.md` has the workflow, bootstrap a
   `vim.lsp.config` the `commands` table holds client command handlers, not
   user commands, so it was never callable (`CargoReload` has its own user
   command).
+- vim-visual-multi leader `,` (2026-12-16): with `\\` (twice Mod3 + c) the
+  500 ms `timeoutlen` ran out between keys (which-key does not catch it);
+  which-key waits after `,`. `,` is floaterm's prefix: the `vm_leader`
+  group's `visual_multi_start` autocmd saves and deletes the global
+  Normal-mode `,` maps (not which-key's triggers), `visual_multi_exit` puts
+  them back with `mapset`. VM skips a motion map while a map starts with
+  its key; with floaterm's maps gone it mapped `,` (repeat find), a full
+  map, and which-key made no trigger: `VM_maps["Motion ,"] = ""`. VM's maps
+  have no `desc` and are set after its start hooks: a scheduled pass gives
+  its `,` maps labels (`VM_LABELS`, else the `<Plug>(VM-...)` name).
+  which-key shows a spec's label over the map's own and keeps desc-only
+  specs without a map, so floaterm's labels are on its maps (`mapset`),
+  not `wk.add` specs. `,C` + letter replaces VM's case prompt (`Case
+  Conversion Menu` off): buffer maps calling `b:VM_Selection.Case.convert()`,
+  deleted at exit; the `,C` and `,0` groups are global specs, which
+  which-key drops while no map is under them. `<CR>` (Toggle Mappings)
+  maps VM's keys again without labels (read in VM's code, not tested).
+  Test: `test/nvim-visual-multi/test.sh`.
 
 ## Package quirks
 
