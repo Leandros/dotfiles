@@ -1,7 +1,7 @@
 ---
 inclusion: fileMatch
-fileMatchPattern: [".zshrc", ".lesskey", "bin/fzf-cache", "bin/pbcopy", "bin/pbpaste", "test/fzf-cache/**", "test/zsh-clipboard/**", "test/lesskey/**"]
-paths: [".zshrc", ".lesskey", "bin/fzf-cache", "bin/pbcopy", "bin/pbpaste", "test/fzf-cache/**", "test/zsh-clipboard/**", "test/lesskey/**"]
+fileMatchPattern: [".zshrc", ".lesskey", "bin/fzf-cache", "bin/pbcopy", "bin/pbpaste", "test/fzf-cache/**", "test/zsh-clipboard/**", "test/lesskey/**", "test/zsh-flash/**"]
+paths: [".zshrc", ".lesskey", "bin/fzf-cache", "bin/pbcopy", "bin/pbpaste", "test/fzf-cache/**", "test/zsh-clipboard/**", "test/lesskey/**", "test/zsh-flash/**"]
 ---
 
 # Shell
@@ -35,7 +35,27 @@ Topic file of the dotfiles steering; `dotfiles.md` has the workflow, bootstrap a
   PATH (`${commands[direnv]:+direnv}` in `plugins`): without the devtools
   category the plugin printed a warning in every shell. `verify.sh` checks
   `zsh -i` for it.
+- Flash jump (2026-12-16): `t` in vi normal mode, flash.nvim's jump in
+  pure zsh (`# >>> flash jump` block of `.zshrc`, widget `flash-jump`;
+  replaces zsh's `vi-find-next-char-skip`, as `t` in nvim; `T` stays
+  zsh's). Typed characters extend a literal, smartcase pattern; matches
+  nearest the cursor get the Bone 2 labels of nvim and tmux-flash, minus
+  any character after a match (it continues the pattern). Enter: nearest
+  match; Escape: cancel; no match: ends, as flash.nvim. zsh cannot draw
+  virtual text, so the labels are edits of BUFFER: a label overlays the
+  character after its match (a wide one padded with spaces), and is
+  inserted before a line break, a tab or at the end. An `always` block
+  restores BUFFER, MARK, REGION_ACTIVE and `region_highlight`, also after
+  Ctrl-C, and `zle undo $UNDO_CHANGE_NO` drops the edits from undo
+  history. Keys come from `read -k`. Works as a motion (`d t`, viopp falls
+  back to vicmd) and in visual mode. Colors: tmux-flash's RGB values,
+  light or dark from tmux's `@color-mode`, else `_color_scheme`
+  (palette numbers differ between the two terminal themes).
+  zsh-autosuggestions wraps the widget (clears POSTDISPLAY during it,
+  restores it: BUFFER is unchanged); fast-syntax-highlighting wraps only
+  widgets defined before it loads, so not this one. Test:
+  `test/zsh-flash/test.sh` (functions with fixed input, then zpty).
 
 ## Tests
 
-- `test/fzf-cache/test.sh`.
+- `test/fzf-cache/test.sh`, `test/zsh-flash/test.sh`.

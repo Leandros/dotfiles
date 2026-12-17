@@ -482,6 +482,245 @@ zle -N physical-down-line _physical_down_line
 bindkey -M vicmd "R" physical-up-line
 bindkey -M vicmd "N" physical-down-line
 
+# >>> flash jump
+# t in vi normal mode: flash.nvim's jump for the command line. Type the start
+# of the target, then the label shown after its match; Enter takes the
+# nearest match, Escape cancels. Also a motion (d t, c t) and in visual mode.
+# Labels, smartcase and colors as nvim's flash and tmux-flash.
+typeset -g _FLASH_LABELS=ctieobnrsgjduaxphlmwfvyz
+typeset -gA _FLASH_DARK=(
+    backdrop 'fg=#586e75'
+    match 'fg=#002b36,bg=#b58900'
+    label 'fg=#002731,bg=#ffffff,bold'
+)
+typeset -gA _FLASH_LIGHT=(
+    backdrop 'fg=#93a1a1'
+    match 'fg=#fdf6e3,bg=#b58900'
+    label 'fg=#fdf6e3,bg=#d33682,bold'
+)
+
+# tmux's setting follows the desktop live; outside tmux, ~/bin/theme's or
+# the one ssh brought.
+_flash_scheme() {
+    local scheme
+    if [[ -n ${TMUX:-} ]]; then
+        scheme=$(tmux show-options -gqv @color-mode 2>/dev/null)
+    elif (( $+functions[_color_scheme] )); then
+        scheme=$(_color_scheme)
+    fi
+    print -r -- ${scheme:-dark}
+}
+
+# The helpers share _flash_jump's fl_* locals: fl_text and fl_cursor (the
+# line), fl_pat (typed), fl_starts (0-based match starts, nearest first),
+# fl_labels (free labels, in fl_starts order).
+
+# Smartcase: an upper-case letter makes the search exact.
+_flash_nocase() {
+    [[ $fl_pat != *[[:upper:]]* ]]
+}
+
+_flash_matches() {
+    local text=$fl_text pat=$fl_pat
+    if _flash_nocase; then
+        text=${(L)text}
+        pat=${(L)pat}
+    fi
+
+    # (b): the typed characters are literal, not a pattern.
+    local quoted=${(b)pat}
+    local -a keyed
+    local -i i=1 start dist dir
+    while (( (i = ${text[(ib:i:)$quoted]}) <= $#text )); do
+        start=$(( i - 1 ))
+        if (( start >= fl_cursor )); then
+            dist=$(( start - fl_cursor )) dir=0
+        else
+            dist=$(( fl_cursor - start )) dir=1
+        fi
+
+        # Zero-padded: a string sort orders by distance, then forward first.
+        keyed+=("${(l:7::0:)dist}$dir:$start")
+        (( i++ ))
+    done
+    fl_starts=(${${(o)keyed}##*:})
+}
+
+# A label must not be the character after a match: typed, it continues the
+# pattern.
+_flash_labels() {
+    local text=$fl_text free=$_FLASH_LABELS next start
+    if _flash_nocase; then
+        text=${(L)text}
+    fi
+
+    for start in $fl_starts; do
+        next=${text[start + $#fl_pat + 1]}
+        free=${free/${(b)next}}
+    done
+    fl_labels=(${(s::)free})
+}
+
+# REPLY: where fl_text's character $1 is in fl_shown. Reads _flash_render's
+# inserted and padded.
+_flash_disp() {
+    local -i q=$1 p
+    REPLY=$q
+    for p in ${(k)inserted}; do
+        if (( p <= q )); then
+            (( REPLY += 1 ))
+        fi
+    done
+    for p in ${(k)padded}; do
+        if (( p < q )); then
+            (( REPLY += ${padded[$p]} ))
+        fi
+    done
+}
+
+# Sets fl_shown (fl_text with the labels), fl_shown_cursor and fl_hl
+# (region_highlight). A label overlays the character after its match, padded
+# to a wide character's width, so the text does not move; before a line
+# break, a tab or at the end it is inserted.
+_flash_render() {
+    local -A label_at inserted padded
+    local -i k p prev=0 w
+    for (( k = 1; k <= $#fl_labels && k <= $#fl_starts; k++ )); do
+        label_at[$(( fl_starts[k] + $#fl_pat ))]=$fl_labels[k]
+    done
+
+    local -a cuts=(${(on)${(k)label_at}})
+    local c pad
+    fl_shown=
+    for p in $cuts; do
+        fl_shown+=${fl_text[prev + 1, p]}
+        c=${fl_text[p + 1]}
+        w=${(m)#c}
+        if [[ -z $c || $c == [[:cntrl:]] ]] || (( w < 1 )); then
+            fl_shown+=${label_at[$p]}$c
+            inserted[$p]=1
+        else
+            printf -v pad '%*s' $(( w - 1 )) ''
+            fl_shown+=${label_at[$p]}$pad
+            padded[$p]=$(( w - 1 ))
+        fi
+        prev=$(( p + 1 ))
+    done
+    fl_shown+=${fl_text[prev + 1, -1]}
+
+    fl_hl=("0 $#fl_shown ${fl_style[backdrop]}")
+    local -i start from
+    for start in $fl_starts; do
+        _flash_disp $start
+        from=$REPLY
+        _flash_disp $(( start + $#fl_pat - 1 ))
+        fl_hl+=("$from $(( REPLY + 1 )) ${fl_style[match]}")
+    done
+    for p in $cuts; do
+        _flash_disp $p
+        if (( ${inserted[$p]:-0} )); then
+            fl_hl+=("$(( REPLY - 1 )) $REPLY ${fl_style[label]}")
+        else
+            fl_hl+=("$REPLY $(( REPLY + 1 + ${padded[$p]} )) ${fl_style[label]}")
+        fi
+    done
+
+    _flash_disp $fl_cursor
+    fl_shown_cursor=$REPLY
+}
+
+_flash_search() {
+    fl_starts=()
+    fl_labels=()
+    if [[ -z $fl_pat ]]; then
+        return
+    fi
+
+    _flash_matches
+    _flash_labels
+}
+
+_flash_show() {
+    _flash_render
+    BUFFER=$fl_shown
+    CURSOR=$fl_shown_cursor
+    region_highlight=("${fl_hl[@]}")
+    zle -R "flash: $fl_pat"
+}
+
+# Reads keys until a jump or a cancel; sets fl_target to the chosen start.
+_flash_loop() {
+    local key
+    local -i k
+    while true; do
+        _flash_show
+        if ! read -k 1 key; then
+            return
+        fi
+
+        case $key in
+            ($'\e'|$'\C-c'|$'\C-g')
+                return
+                ;;
+            ($'\r'|$'\n')
+                fl_target=${fl_starts[1]-}
+                return
+                ;;
+            ($'\C-?'|$'\C-h')
+                if [[ -z $fl_pat ]]; then
+                    return
+                fi
+                fl_pat=${fl_pat%?}
+                _flash_search
+                continue
+                ;;
+        esac
+
+        k=${fl_labels[(Ie)$key]}
+        if (( k && k <= $#fl_starts )); then
+            fl_target=${fl_starts[k]}
+            return
+        fi
+
+        # As flash.nvim: a pattern without a match ends the jump.
+        fl_pat+=$key
+        _flash_search
+        if (( ! $#fl_starts )); then
+            return
+        fi
+    done
+}
+
+_flash_jump() {
+    emulate -L zsh
+    local fl_text=$BUFFER fl_pat= fl_shown fl_target=
+    local -i fl_cursor=$CURSOR fl_shown_cursor
+    local -i mark=$MARK region=$REGION_ACTIVE undo=$UNDO_CHANGE_NO
+    local -a fl_starts fl_labels fl_hl highlights=("${region_highlight[@]}")
+    local -A fl_style
+    if [[ $(_flash_scheme) == light ]]; then
+        fl_style=("${(@kv)_FLASH_LIGHT}")
+    else
+        fl_style=("${(@kv)_FLASH_DARK}")
+    fi
+
+    # The labels are edits of the line: take them back also after Ctrl-C,
+    # and drop them from the undo history.
+    {
+        _flash_loop
+    } always {
+        BUFFER=$fl_text
+        zle undo $undo
+        region_highlight=("${highlights[@]}")
+        MARK=$mark
+        REGION_ACTIVE=$region
+        CURSOR=${fl_target:-$fl_cursor}
+    }
+}
+zle -N flash-jump _flash_jump
+bindkey -M vicmd "t" flash-jump
+# <<< flash jump
+
 # Insert mode bindings
 bindkey -M viins "" backward-delete-char
 
