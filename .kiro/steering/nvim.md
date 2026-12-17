@@ -252,6 +252,20 @@ Topic file of the dotfiles steering; `dotfiles.md` has the workflow, bootstrap a
   which-key drops while no map is under them. `<CR>` (Toggle Mappings)
   maps VM's keys again without labels (read in VM's code, not tested).
   Test: `test/nvim-visual-multi/test.sh`.
+- tmux clipboard provider (2026-12-17): in tmux without `DISPLAY` and
+  `WAYLAND_DISPLAY` (ssh; on the desktops nvim uses wl-copy/xclip) the
+  config sets `g:clipboard` "tmux" (unless set before, `--cmd`: tests):
+  copy `load-buffer -w -`, paste `save-buffer -`, with `refresh-client -l`
+  and nvim's `sleep 0.05` only for a ghostty client (`#{client_termtype}`,
+  per paste: clients change). nvim's own provider (since neovim #36787)
+  queried the terminal's clipboard before each paste (yankstack reads `+`
+  on each yank too); WezTerm never answers OSC 52 reads, Alacritty only
+  with `osc52 = "CopyPaste"` (default "OnlyCopy"); ghostty's config has
+  `clipboard-read = allow`. Unanswered, tmux 3.8 held each Escape for
+  500 ms for 5 s (see `terminals.md`). neovim #41503 reports the same.
+  `cache_enabled` keeps linewise yanks linewise. Test:
+  `test/nvim-tmux-clipboard/test.sh` (fake terminal on a pty as WezTerm or
+  ghostty, private server, headless nvim with `TMUX` set).
 - Neoclip (`Space p`, 2026-12-17): its TextYankPost autocmd exists only
   once the plugin is loaded; with only `keys`, it missed every yank before
   the first `Space p`. `event = "TextYankPost"` loads it at the first yank,
@@ -261,7 +275,8 @@ Topic file of the dotfiles steering; `dotfiles.md` has the workflow, bootstrap a
 - Escape + key read together (2026-12-17): nvim reads an Escape and the
   next key that arrive in one read (a busy or slow moment, fast typing) as
   Alt+key (`i_ALT`: unmapped in Insert mode, Alt+key leaves the mode and
-  runs the Normal-mode map). vim-yankstack mapped `<M-p>`/`<M-P>` in
+  runs the Normal-mode map). Since tmux 3.8a it happened mostly in the 5 s
+  after a clipboard read (see the tmux clipboard provider note). vim-yankstack mapped `<M-p>`/`<M-P>` in
   Insert and Visual mode too, so "o, Escape, p" inserted a yank at the
   cursor and stayed in Insert mode. `yankstack_map_keys = 0` (in `init`)
   and the config maps them in Normal mode only; there, outside a paste,

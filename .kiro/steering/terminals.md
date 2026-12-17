@@ -61,6 +61,22 @@ Topic file of the dotfiles steering; `dotfiles.md` has the workflow, bootstrap a
   to restart the server. Test: `test/tmux-linux/test.sh [tmux]` (private
   servers; OSC 52 from the client's output via `pipe-pane`, `prefix q`,
   colours).
+- tmux 3.8 Escape delay (2026-12-17): while any query to the terminal is
+  open (`tty-keys.c`: OSC 10/11 colours, window size, OSC 52 clipboard
+  read, forwarded pane requests), tmux 3.8 raises `escape-time` to 500 ms
+  (tmux #5388: a split OSC 52 reply was typed into the pane). A clipboard
+  read (`refresh-client -l`) stays open 5 s (`TTY_QUERY_TIMEOUT`) when the
+  terminal never answers (WezTerm; Alacritty by default): Escape + key
+  within 500 ms reached panes as Alt+key, Escape alone 500 ms late. 3.5a
+  kept 1 ms. nvim's tmux clipboard provider sent one per paste and yank;
+  the config avoids it (see `nvim.md`). Checked with a fake terminal on a
+  pty answering like WezTerm: after `refresh-client -l`, Escape and p
+  150 ms apart reached the pane as `\x1bp` (3.5a: two reads).
+- tmux 3.8 and nvim scrolling (2026-12-17): with nvim's `termsync` (DEC
+  2026, default on) tmux 3.8a sent about 2.5 times the bytes per scrolled
+  line to the terminal (60 KB vs 24 KB per <C-e> in three 107x65 splits);
+  with `notermsync` 3.8a sent as much as 3.5a. Not changed in the config:
+  the user is checking whether it matters in WezTerm.
 - tmux-fastcopy (`prefix f`, replaces find-window): tpm plugin, binary from
   the GitHub release (`TMUX_FASTCOPY_VERSION`, static); the plugin falls back
   to `tmux-fastcopy` on PATH, else builds with Go at every start. Action

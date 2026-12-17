@@ -94,6 +94,31 @@ else
   vim.opt.clipboard:append("unnamed")
 end
 
+-- In tmux without a display (ssh), nvim's tmux provider ran `tmux
+-- refresh-client -l` before each paste (and yankstack reads `+` on each
+-- yank): tmux asks the terminal for its clipboard (OSC 52). WezTerm and
+-- Alacritty (osc52 "OnlyCopy") never answer, and tmux 3.8 then holds each
+-- Escape for 500 ms for 5 s, so Escape + key became Alt+key. Only ghostty
+-- (`clipboard-read = allow`) answers: ask only a ghostty client.
+local function env_set(name) return (vim.env[name] or "") ~= "" end
+local tmux_only = env_set("TMUX") and not env_set("DISPLAY") and not env_set("WAYLAND_DISPLAY")
+-- A g:clipboard set before this file (`--cmd`, tests) stays.
+if vim.g.clipboard == nil and tmux_only and vim.fn.has("mac") == 0 then
+  local copy = { "tmux", "load-buffer", "-w", "-" }
+  -- The 50 ms wait for the terminal's answer is from nvim's own provider.
+  local paste = {
+    "sh",
+    "-c",
+    'case "$(tmux display -p "#{client_termtype}")" in ghostty*) tmux refresh-client -l && sleep 0.05 ;; esac; tmux save-buffer -',
+  }
+  vim.g.clipboard = {
+    name = "tmux",
+    copy = { ["+"] = copy, ["*"] = copy },
+    paste = { ["+"] = paste, ["*"] = paste },
+    cache_enabled = 1,
+  }
+end
+
 -- Typing in Select mode (snippet placeholders) deletes the selection into
 -- the unnamed register, which 'clipboard' makes the system clipboard. Off
 -- in Select mode, the deleted placeholder stays in nvim's own register.
