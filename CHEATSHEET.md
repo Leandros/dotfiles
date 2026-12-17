@@ -311,7 +311,7 @@ which-key shows the possible next keys after a short wait.
 | `X` | Cut to end of line (old `D`) |
 | `x` (visual) | Cut |
 | `y` / `Y` | Copy / copy to end of line |
-| `Alt+p` / `Alt+P` | After a paste: use the older / newer copy instead |
+| `Alt+p` / `Alt+P` | After a paste: use the older / newer copy instead (Normal mode only) |
 | `"` / `@` | Show registers before use (peekaboo) |
 | `<` / `>` (visual) | Indent, keep the selection |
 | `Ctrl+a` / `Ctrl+x` | Increment / decrement number or date |

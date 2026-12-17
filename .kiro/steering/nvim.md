@@ -252,6 +252,17 @@ Topic file of the dotfiles steering; `dotfiles.md` has the workflow, bootstrap a
   which-key drops while no map is under them. `<CR>` (Toggle Mappings)
   maps VM's keys again without labels (read in VM's code, not tested).
   Test: `test/nvim-visual-multi/test.sh`.
+- Escape + key read together (2026-12-17): nvim reads an Escape and the
+  next key that arrive in one read (a busy or slow moment, fast typing) as
+  Alt+key (`i_ALT`: unmapped in Insert mode, Alt+key leaves the mode and
+  runs the Normal-mode map). vim-yankstack mapped `<M-p>`/`<M-P>` in
+  Insert and Visual mode too, so "o, Escape, p" inserted a yank at the
+  cursor and stayed in Insert mode. `yankstack_map_keys = 0` (in `init`)
+  and the config maps them in Normal mode only; there, outside a paste,
+  `<M-p>` is yankstack's `p`. Any other Insert-mode `<M-x>` map has the
+  same risk. Test: `test/nvim-esc-paste/test.sh` (tmux `send-keys -H 1b
+  70`; Escape is never sent right before another key in tests: it merges
+  the same way).
 - which-key labels (2026-12-16): every map under a prefix has a `desc`;
   without one which-key shows the rhs (`1gt`, `<Plug>Csurround`) or a
   built-in key's preset label (`gn` showed "Search forwards and select"

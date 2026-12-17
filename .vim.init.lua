@@ -1839,7 +1839,18 @@ local spec = {
   { "mhinz/vim-grepper" },
   {
     "maxbrunsfeld/vim-yankstack",
+    init = function()
+      -- nvim reads Escape and a key that arrive together (it was busy, or
+      -- fast typing) as Alt+key: with yankstack's Insert-mode <M-p>, "o
+      -- Escape p" inserted a yank and stayed in Insert mode (Visual mode:
+      -- replaced the selection). Unmapped there, <M-p> leaves the mode and
+      -- runs Normal-mode <M-p>, which outside a paste is `p`.
+      vim.g.yankstack_map_keys = 0
+    end,
     config = function()
+      vim.keymap.set("n", "<M-p>", "<Plug>yankstack_substitute_older_paste", { desc = "Older yank instead of the paste" })
+      vim.keymap.set("n", "<M-P>", "<Plug>yankstack_substitute_newer_paste", { desc = "Newer yank instead of the paste" })
+
       label_maps({
         { "n", "gp", "Paste after, cursor after it" },
         { "n", "gP", "Paste before, cursor after it" },
