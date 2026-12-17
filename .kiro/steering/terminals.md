@@ -35,9 +35,14 @@ Topic file of the dotfiles steering; `dotfiles.md` has the workflow, bootstrap a
   tmux-flash's backdrop too); both configs set `theme terminal` (ANSI, so
   Solarized) and the pre-3.8 defaults of the grey styles and
   `fill-character`. 3.8 also binds `prefix g` (move table, hidden by
-  tmux-flash; both configs bind it to `prefix F`, tests move a floating
-  pane with `F 4` / `F 1`), `prefix T` (hidden by the theme toggle), `prefix Tab`/`BTab`
-  (switch-mode), `*` (floating pane), `@`. macOS only:
+  tmux-flash; both configs bind it to `prefix y` (`prefix F` until
+  2026-12-17), tests move a floating pane with `y 4` / `y 1`), `prefix T`
+  (hidden by the theme toggle), `prefix Tab`/`BTab`
+  (switch-mode), `*` (floating pane), `@`. `prefix m` is tmux's
+  `select-pane -m`, which toggles the mark; `prefix M` (tmux: clear the
+  mark) swaps the marked pane with the active one (`swap-pane`, which
+  takes the marked pane without `-s`; a message without one); both
+  configs, checked in both tests. macOS only:
   `terminal-features ',xterm-256color:margins@'`. 3.8 uses DECSLRM
   margins on WezTerm (XTVERSION) to scroll and clear panes that are not
   full width; WezTerm 20240203 (the Mac's stable) clamps the left margin

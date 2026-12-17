@@ -4,7 +4,9 @@
 # server whose client is a pane of a second private server (never the
 # caller's server). The config must load in the tmux under test without
 # errors; copies reach the client as OSC 52 in the form mosh forwards
-# ("ESC]52;c;<base64>"); prefix q then a number selects that pane; colours
+# ("ESC]52;c;<base64>"); prefix q then a number selects that pane; prefix y
+# moves a floating pane; prefix m toggles the mark, prefix M swaps the
+# marked pane with the active one; colours
 # are the terminal's (Solarized): no RGB defaults from tmux's built-in themes
 # (3.8 and later).
 #
@@ -104,24 +106,50 @@ outer send-keys 2
 sleep 0.5
 check "prefix q 2 selects pane 2" "$right" "$(inner display-message -p '#{pane_id}')"
 
-# prefix F: the table that moves and resizes floating panes (3.8 binds it to
+# prefix y: the table that moves and resizes floating panes (3.8 binds it to
 # prefix g, which is tmux-flash here). 4 moves the pane to the bottom right,
 # 1 to the top left.
 float="$(inner new-pane -P -F '#{pane_id}' 'exec sleep 120')"
 sleep 0.3
-outer send-keys C-e F
+outer send-keys C-e y
 sleep 0.3
 outer send-keys 4
 sleep 0.3
 read -r left4 top4 <<< "$(inner display-message -p -t "$float" '#{pane_left} #{pane_top}')"
-outer send-keys C-e F
+outer send-keys C-e y
 sleep 0.3
 outer send-keys 1
 sleep 0.3
 read -r left1 top1 <<< "$(inner display-message -p -t "$float" '#{pane_left} #{pane_top}')"
-check "prefix F 4 / 1 move the floating pane bottom right / top left" yes \
+check "prefix y 4 / 1 move the floating pane bottom right / top left" yes \
     "$( ((left1 < left4 && top1 < top4 && left1 <= 2)) && echo yes || echo "no: 4 at $left4,$top4, 1 at $left1,$top1")"
 inner kill-pane -t "$float"
+
+# prefix m marks the active pane and a second prefix m clears the mark;
+# prefix M swaps the marked pane with the active one, and does nothing
+# without a marked pane.
+marked="$(inner display-message -p '#{pane_id}')"
+outer send-keys C-e m
+sleep 0.3
+check "prefix m marks the active pane" 1 "$(inner display-message -p -t "$marked" '#{pane_marked}')"
+outer send-keys C-e m
+sleep 0.3
+check "prefix m again clears the mark" 0 "$(inner display-message -p '#{pane_marked_set}')"
+outer send-keys C-e m
+sleep 0.3
+inner select-pane -L
+other="$(inner display-message -p '#{pane_id}')"
+marked_left="$(inner display-message -p -t "$marked" '#{pane_left}')"
+other_left="$(inner display-message -p -t "$other" '#{pane_left}')"
+outer send-keys C-e M
+sleep 0.3
+swapped="$(inner display-message -p -t "$marked" '#{pane_left}') $(inner display-message -p -t "$other" '#{pane_left}')"
+check "prefix M swaps the marked pane with the active one" "$other_left $marked_left" "$swapped"
+inner select-pane -M
+outer send-keys C-e M
+sleep 0.3
+check "prefix M without a marked pane: no swap" "$swapped" \
+    "$(inner display-message -p -t "$marked" '#{pane_left}') $(inner display-message -p -t "$other" '#{pane_left}')"
 
 # Colours: the terminal's palette (Solarized), never RGB from tmux's themes.
 # Line 1 is the status bar, line 2 the pane borders (status top).
