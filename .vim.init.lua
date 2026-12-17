@@ -119,6 +119,11 @@ if vim.g.clipboard == nil and tmux_only and vim.fn.has("mac") == 0 then
   }
 end
 
+-- Synchronized output (DEC 2026) made tmux 3.8 send about 2.5 times the
+-- bytes per redraw to the terminal: scrolling a large file in splits was
+-- slow. tmux before 3.8 does not pass it on.
+if env_set("TMUX") then vim.o.termsync = false end
+
 -- Typing in Select mode (snippet placeholders) deletes the selection into
 -- the unnamed register, which 'clipboard' makes the system clipboard. Off
 -- in Select mode, the deleted placeholder stays in nvim's own register.

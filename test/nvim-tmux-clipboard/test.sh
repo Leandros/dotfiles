@@ -30,7 +30,7 @@ FAILED=0
 TERM_PID=""
 
 t() { tmux -S "$SOCK" -f /dev/null "$@"; }
-trap '[[ -n "$TERM_PID" ]] && kill "$TERM_PID" 2>/dev/null; t kill-server 2>/dev/null; rm -rf "$TMP"' EXIT
+trap '[[ -n "$TERM_PID" ]] && kill "$TERM_PID" 2>/dev/null; t kill-server 2>/dev/null || true; rm -rf "$TMP"' EXIT
 
 fail() { printf 'FAIL: %s\n' "$*"; FAILED=1; }
 ok()   { printf 'ok:   %s\n' "$*"; }

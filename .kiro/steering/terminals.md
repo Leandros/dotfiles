@@ -75,8 +75,13 @@ Topic file of the dotfiles steering; `dotfiles.md` has the workflow, bootstrap a
 - tmux 3.8 and nvim scrolling (2026-12-17): with nvim's `termsync` (DEC
   2026, default on) tmux 3.8a sent about 2.5 times the bytes per scrolled
   line to the terminal (60 KB vs 24 KB per <C-e> in three 107x65 splits);
-  with `notermsync` 3.8a sent as much as 3.5a. Not changed in the config:
-  the user is checking whether it matters in WezTerm.
+  with `notermsync` 3.8a sent as much as 3.5a. The config sets
+  `notermsync` inside tmux (before 3.8 tmux did not pass 2026 on). The
+  slowness showed when `codesys_cext/src/lib.rs` grew past 2000 lines; it
+  may have been there before at a smaller scale. Test:
+  `test/nvim-tmux-termsync/test.sh` (generated 2000-line Rust file, two
+  splits, client output of a private server: at most 60 % of the bytes
+  with `termsync` forced on; skips before tmux 3.8).
 - tmux-fastcopy (`prefix f`, replaces find-window): tpm plugin, binary from
   the GitHub release (`TMUX_FASTCOPY_VERSION`, static); the plugin falls back
   to `tmux-fastcopy` on PATH, else builds with Go at every start. Action
