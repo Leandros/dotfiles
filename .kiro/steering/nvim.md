@@ -252,6 +252,12 @@ Topic file of the dotfiles steering; `dotfiles.md` has the workflow, bootstrap a
   which-key drops while no map is under them. `<CR>` (Toggle Mappings)
   maps VM's keys again without labels (read in VM's code, not tested).
   Test: `test/nvim-visual-multi/test.sh`.
+- Neoclip (`Space p`, 2026-12-17): its TextYankPost autocmd exists only
+  once the plugin is loaded; with only `keys`, it missed every yank before
+  the first `Space p`. `event = "TextYankPost"` loads it at the first yank,
+  and lazy.nvim fires the event again for it, so that yank counts. Test:
+  `test/nvim-neoclip-history/test.sh` (no TMUX/DISPLAY, so the yank stays
+  out of the caller's clipboard).
 - Escape + key read together (2026-12-17): nvim reads an Escape and the
   next key that arrive in one read (a busy or slow moment, fast typing) as
   Alt+key (`i_ALT`: unmapped in Insert mode, Alt+key leaves the mode and

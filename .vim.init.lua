@@ -5305,6 +5305,10 @@ local spec = {
         on_replay = { move_to_front = true },
       })
     end,
+    -- Its TextYankPost autocmd exists only once it is loaded: loaded by the
+    -- key alone, it missed every yank before the first Space p. lazy.nvim
+    -- repeats the event for the loaded plugin, so the first yank counts.
+    event = "TextYankPost",
     keys = {
       { "<leader>p", "<cmd>Telescope neoclip<CR>", mode = "n", desc = "Neoclip" },
     },
