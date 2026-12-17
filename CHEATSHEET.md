@@ -197,6 +197,7 @@ The prefix is `Ctrl+e`. `Prefix x` means: press `Ctrl+e`, release, press `x`.
 |---|---|
 | `Prefix d` | Detach |
 | `Prefix w` | Tree of sessions and windows |
+| `Prefix Shift+Tab` | Session list in a floating pane; pick one to switch |
 | `Prefix $` | Rename session |
 | `Prefix a` | Reload config |
 | `Prefix T` | Dark / light status bar |
@@ -210,6 +211,7 @@ The prefix is `Ctrl+e`. `Prefix x` means: press `Ctrl+e`, release, press `x`.
 | `Prefix c` | New window in the current directory |
 | `Prefix Ctrl+b` / `Ctrl+s` | Previous / next window, repeatable |
 | `Prefix l` | Last window |
+| `Prefix Tab` | Window list in a floating pane; pick one to switch |
 | `Prefix 1` ... `9` | Window 1 ... 9 |
 | `Prefix >` / `<` | Move window left / right, repeatable |
 | `Prefix U` | Swap window with window 1 |
@@ -226,8 +228,12 @@ The prefix is `Ctrl+e`. `Prefix x` means: press `Ctrl+e`, release, press `x`.
 | `Prefix arrow` | Same with arrow keys |
 | `Prefix B` / `N` / `R` / `S` | Resize by 10 to the left / down / up / right |
 | `Prefix q` | Show pane numbers until a key press; a digit selects |
-| `Prefix F` | Move a floating pane, then: `1`–`4` corners, arrows edge centres, `0` fill the window; `M-1`–`M-4` / `M-arrow` the same at half size; `,` / `.` menus |
-| `Prefix o` / `;` | Next / last pane |
+| `Prefix *` | New floating pane |
+| `Prefix @` | Floating pane to tiled, tiled to floating |
+| `Prefix y` | Move a floating pane, then: `1`–`4` corners, arrows edge centres, `0` fill the window; `M-1`–`M-4` / `M-arrow` the same at half size; `,` / `.` menus |
+| `Prefix o` / `;` | Next / last pane (`o` also reaches floating panes) |
+| `Prefix m` | Mark the pane; again: clear the mark |
+| `Prefix M` | Swap the marked pane with this one (any window) |
 | `Prefix z` | Zoom on/off |
 | `Prefix {` / `}` | Swap with previous / next pane |
 | `Prefix Space` | Next layout |
