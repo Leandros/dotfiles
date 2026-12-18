@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 #
-# Tests bin/fzf-cache with a fake list command in place of fd.
+# Tests bin/fzf-cache with a fake list command in place of fd, and .zshrc's
+# CTRL-T settings: Ctrl-O adds the files git ignores (fzf in zpty).
 #
 # Usage: test/fzf-cache/test.sh
 #
@@ -8,6 +9,7 @@ set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly CACHE="$HERE/../../bin/fzf-cache"
+readonly ZSHRC="$HERE/../../.zshrc"
 TMP="$(mktemp -d)"
 readonly TMP
 trap 'rm -rf "$TMP"' EXIT
@@ -158,6 +160,70 @@ test_misc() {
     expect "missing command is rejected" "usage: fzf-cache show|update COMMAND [ARG...]" "$("$CACHE" show 2>&1 || true)"
 }
 
+# CTRL-T as .zshrc sets it up, in a repo with a tracked and an ignored file.
+# Each pick types its keys into fzf, then a query and Enter; fzf prints the
+# picked file, nothing without a match.
+test_toggle_ignored() {
+    local tool
+    for tool in zsh fzf fd git; do
+        if ! command -v "$tool" >/dev/null; then
+            ok "skip CTRL-T toggle: no $tool"
+            return
+        fi
+    done
+
+    local repo="$TMP/repo" home="$TMP/home" block="$TMP/fzf.zsh"
+    mkdir -p "$repo" "$home/bin"
+    ln -s "$(cd "$HERE/../../bin" && pwd)/fzf-cache" "$home/bin/fzf-cache"
+    git -C "$repo" init -q
+    echo ignored.txt > "$repo/.gitignore"
+    touch "$repo/kept.txt" "$repo/ignored.txt"
+    sed -n '/^export FZF_DEFAULT_COMMAND=/,/^export FZF_DEFAULT_OPTS=/p' "$ZSHRC" > "$block"
+
+    cat > "$TMP/drive.zsh" <<'EOF'
+zmodload zsh/zpty
+zpty -b z "zsh -f -i"
+screen=''
+drain() { local c; while zpty -r -t z c; do screen+=$c; done }
+send() { local k; for k; do zpty -w -n z "$k"; sleep 0.5; drain; done }
+zpty -w z "stty rows 24 cols 100; PS1='$ '; cd $1; source $2"
+sleep 0.5
+drain
+# pick FILE KEYS...
+pick() {
+    local file=$1 i
+    shift
+    zpty -w z "FZF_DEFAULT_COMMAND=\$FZF_CTRL_T_COMMAND FZF_DEFAULT_OPTS=\"\$FZF_DEFAULT_OPTS \$FZF_CTRL_T_OPTS\" fzf > $file; : > $file.done"
+    sleep 1.5
+    drain
+    send "$@" $'\r'
+    for i in {1..50}; do [[ -e $file.done ]] && break; sleep 0.1; done
+}
+O=$'\C-o'
+pick $3/plain ignored
+pick $3/toggled $O ignored
+pick $3/back $O $O ignored
+pick $3/back-kept $O $O kept
+print -r -- "$screen" > $3/screen
+zpty -d z
+EOF
+    local picks="$TMP/picks"
+    mkdir -p "$picks"
+    HOME="$home" SHELL="$(command -v zsh)" zsh -f "$TMP/drive.zsh" "$repo" "$block" "$picks" \
+        < /dev/null > /dev/null 2>&1 || true
+
+    expect "CTRL-T: ignored files are not listed" "" "$(cat "$picks/plain" 2>/dev/null)"
+    expect "CTRL-T: Ctrl-O lists ignored files" "ignored.txt" "$(cat "$picks/toggled" 2>/dev/null)"
+    expect "CTRL-T: Ctrl-O again drops them" "" "$(cat "$picks/back" 2>/dev/null)"
+    expect "CTRL-T: Ctrl-O again keeps tracked files" "kept.txt" "$(cat "$picks/back-kept" 2>/dev/null)"
+    # fzf draws the prompt's trailing space with an escape code of its own.
+    if grep -q '+ignored>' "$picks/screen" 2>/dev/null; then
+        ok "CTRL-T: the prompt shows the list with ignored files"
+    else
+        fail "CTRL-T: no '+ignored>' prompt after Ctrl-O"
+    fi
+}
+
 main() {
     write_list
     mkdir -p "$TMP/work"
@@ -172,6 +238,7 @@ main() {
     test_prune
     test_status
     test_misc
+    test_toggle_ignored
 
     exit "$FAILED"
 }

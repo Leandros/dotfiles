@@ -732,6 +732,7 @@ Insert mode:
 | `Ctrl+s` | Accept the suggestion |
 | `Ctrl+r` | History (fzf; `Ctrl+n` / `Ctrl+r` down / up, `Ctrl+y` copy the command) |
 | `Ctrl+t` / `Alt+c` | Insert a file / cd into a directory (fzf) |
+| `Ctrl+t`, then `Ctrl+o` | Also list the files git ignores; again: without them |
 | `Ctrl+z` | Bring back the suspended nvim |
 
 ## yazi

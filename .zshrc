@@ -207,6 +207,15 @@ if [ -x "$HOME/bin/fzf-cache" ]; then
   --bind 'load:unbind(load)+reload-sync($HOME/bin/fzf-cache update $FZF_DEFAULT_COMMAND)'"
 fi
 
+# Ctrl-O adds the files git ignores (.ignore and .fdignore still apply);
+# again, it goes back to CTRL-T's list. The prompt shows which list it is.
+# Not readonly: `source ~/.zshrc` would fail on it.
+_FZF_IGNORED_PROMPT='+ignored> '
+FZF_CTRL_T_OPTS+="
+  --bind 'ctrl-o:transform:[ \"\$FZF_PROMPT\" = \"$_FZF_IGNORED_PROMPT\" ] &&
+    echo \"change-prompt(> )+reload($FZF_CTRL_T_COMMAND)\" ||
+    echo \"change-prompt($_FZF_IGNORED_PROMPT)+reload($FZF_DEFAULT_COMMAND --no-ignore-vcs)\"'"
+
 export FZF_DEFAULT_OPTS="--bind=ctrl-n:down,ctrl-r:up,ctrl-b:backward-char,ctrl-s:forward-char"
 
 # Inline mode scrolls the output above the prompt away. A tmux popup draws

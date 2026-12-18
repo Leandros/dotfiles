@@ -11,7 +11,14 @@ Topic file of the dotfiles steering; `dotfiles.md` has the workflow, bootstrap a
 - fzf CTRL-T: `.zshrc` sets `FZF_CTRL_T_COMMAND` to `fzf-cache show` and binds
   `load:unbind(load)+reload-sync(fzf-cache update ...)`. `fzf-cache` refreshes
   in its own process group (fzf kills the reload group), locks per directory
-  and command, and prunes caches older than `MAX_AGE_DAYS`.
+  and command, and prunes caches older than `MAX_AGE_DAYS`. `Ctrl-O` in
+  CTRL-T (2026-12-17) toggles the files git ignores: a `transform` bind
+  checks `$FZF_PROMPT` and reloads `$FZF_DEFAULT_COMMAND --no-ignore-vcs`
+  (streamed, no cache; `.ignore`/`.fdignore` still apply) with prompt
+  `+ignored> `, or `$FZF_CTRL_T_COMMAND` (the cache, fresh from the load
+  bind) with `> `. The transform runs in `$SHELL -c`: no line may start with
+  `&&`/`||`. Test: `test/fzf-cache/test.sh` (`test_toggle_ignored`: fzf in
+  zpty with `.zshrc`'s exports, a repo with an ignored file).
 - Clipboard in zsh (vi mode `y`/`Y`/`p`, fzf's CTRL-Y): `bin/pbcopy` and
   `bin/pbpaste` (`--primary`), scripts, not zsh functions or aliases: fzf
   runs CTRL-Y with `$SHELL -c`, which reads no .zshrc. They decide at each
