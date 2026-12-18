@@ -5223,22 +5223,31 @@ local spec = {
         delayed_clients[client] = true
 
         local request = client.request
-        local timers = {}
+        -- Per buffer: the timer and the latest params.
+        local pending = {}
         client.request = function(self, method, params, handler, bufnr)
           -- Only nvim's own requests: other callers give a handler and wait for it.
           if method ~= "textDocument/inlayHint" or handler or not bufnr then return request(self, method, params, handler, bufnr) end
 
           if bufnr == 0 then bufnr = vim.api.nvim_get_current_buf() end
-          local timer = timers[bufnr] or assert(vim.uv.new_timer())
-          timers[bufnr] = timer
-          timer:start(
+          local entry = pending[bufnr]
+          if not entry then
+            entry = { timer = assert(vim.uv.new_timer()) }
+            pending[bufnr] = entry
+          end
+          entry.params = params
+          entry.timer:start(
             INLAY_HINT_DELAY_MS,
             0,
             vim.schedule_wrap(function()
-              timers[bufnr] = nil
-              timer:close()
+              -- A busy main loop: a restart can fire the timer again before
+              -- this runs. The first callback sends and closes; later ones
+              -- find the entry gone.
+              if pending[bufnr] ~= entry then return end
+              pending[bufnr] = nil
+              entry.timer:close()
               if self:is_stopped() or not vim.lsp.buf_is_attached(bufnr, self.id) then return end
-              request(self, method, params, nil, bufnr)
+              request(self, method, entry.params, nil, bufnr)
             end)
           )
           return true

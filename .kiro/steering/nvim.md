@@ -123,7 +123,14 @@ Topic file of the dotfiles steering; `dotfiles.md` has the workflow, bootstrap a
   the marks move with the text meanwhile. Test:
   `test/nvim-inlay-hint-delay/test.sh` (five changes 200 ms apart, above
   nvim's 150 ms didChange batching, in a file in two windows: 15 requests
-  before, 1 after).
+  before, 1 after). Busy main loop (2026-12-17, "handle ... is already
+  closing" in the user's nvim): the timer's callback is scheduled, so a
+  request can restart the timer and it can fire again before the first
+  callback runs; both callbacks closed it, and each sent its own params.
+  Now one entry per buffer holds the timer and the latest params; the
+  first callback sends and closes, later ones find the entry gone. The
+  test's second part blocks the loop (`vim.uv.sleep`) between two
+  requests.
 - Typst (2026-12-04): tinymist is a Mason `ensure_installed` server (the
   enable loop starts every Mason server); typst-preview.nvim uses the same
   binary (`dependencies_bin`), not its own download. The loop runs before
