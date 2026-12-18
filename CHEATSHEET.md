@@ -708,6 +708,32 @@ Navbuddy (`Space t`):
 | `:NvimTreeKeepLayoutToggle` | Keep the split sizes around the tree on/off |
 | `:Lazy` | Plugins; `gr` resets a plugin to the lock file |
 
+## zsh
+
+Vi mode (`.zshrc`): `Esc` goes to normal mode. Normal-mode keys that differ
+from vi:
+
+| Key | Action |
+|---|---|
+| `b` / `s` | Left / right |
+| `r` / `n` | Up / down a line, else the previous / next history entry with the same start |
+| `R` / `N` | Up / down one screen row of a long line |
+| `B` / `S` / `w` | Word back / forward / to its end |
+| `t` | Flash jump: type the start of the target, then its label; `Enter` nearest match, `Esc` cancel; also after `d` / `c` and in `v` |
+| `j` | Redo |
+| `y` / `Y` / `p` | Copy / cut the selection to the clipboard / paste the clipboard |
+| `?` / `:` | Next / previous match of the last `/` history search |
+| `f` | Edit the line in nvim |
+
+Insert mode:
+
+| Key | Action |
+|---|---|
+| `Ctrl+s` | Accept the suggestion |
+| `Ctrl+r` | History (fzf; `Ctrl+n` / `Ctrl+r` down / up, `Ctrl+y` copy the command) |
+| `Ctrl+t` / `Alt+c` | Insert a file / cd into a directory (fzf) |
+| `Ctrl+z` | Bring back the suspended nvim |
+
 ## yazi
 
 File manager (`.config/yazi/keymap.toml`). `b n r s` go left / down / up /
