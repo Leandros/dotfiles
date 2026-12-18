@@ -269,6 +269,20 @@ Topic file of the dotfiles steering; `dotfiles.md` has the workflow, bootstrap a
   `cache_enabled` keeps linewise yanks linewise. Test:
   `test/nvim-tmux-clipboard/test.sh` (fake terminal on a pty as WezTerm or
   ghostty, private server, headless nvim with `TMUX` set).
+- OSC 52 provider (2026-12-17): over ssh (`SSH_TTY`) without `TMUX`,
+  `DISPLAY` and `WAYLAND_DISPLAY` no tool takes a yank, and nvim's own
+  OSC 52 fallback runs only when 'clipboard' is empty (provider/clipboard.vim:
+  `g:termfeatures.osc52 && &clipboard ==# ''`), so a yank stayed in nvim. The
+  config sets `g:clipboard` "OSC 52" (unless set before): copy `+` with
+  `vim.ui.clipboard.osc52`; `*` copies nothing (a yank writes both; each
+  sequence made a tmux buffer at the other end); paste returns nvim's
+  unnamed register (`:h clipboard-osc52`; WezTerm never answers reads,
+  nvim's osc52 paste waits 10 s). Remote nvim inside tmux needs nothing:
+  the remote tmux passes it on (tmux 3.8 detects an outer tmux by
+  XTVERSION and gives it the clipboard feature); checked with nested
+  servers. Test: `test/nvim-ssh-clipboard/test.sh` (nvim in a private tmux
+  server's pane with `set-clipboard on`, `SSH_TTY` set: `yy` makes one
+  buffer, `p` pastes at once).
 - Neoclip (`Space p`, 2026-12-17): its TextYankPost autocmd exists only
   once the plugin is loaded; with only `keys`, it missed every yank before
   the first `Space p`. `event = "TextYankPost"` loads it at the first yank,

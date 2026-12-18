@@ -119,6 +119,23 @@ if vim.g.clipboard == nil and tmux_only and vim.fn.has("mac") == 0 then
   }
 end
 
+-- Over ssh without tmux or a display no tool takes a yank, and 'clipboard'
+-- turns off nvim's own OSC 52. Send it with OSC 52 to the terminal at the
+-- other end; a tmux there stores it and passes it on. Paste reads nvim's
+-- own register: WezTerm and Alacritty do not answer OSC 52 reads (nvim
+-- waits 10 s). `*` sends nothing: a yank writes `+` and `*`, and each
+-- sequence would make a tmux buffer.
+local ssh_only = env_set("SSH_TTY") and not env_set("TMUX") and not env_set("DISPLAY") and not env_set("WAYLAND_DISPLAY")
+if vim.g.clipboard == nil and ssh_only then
+  local osc52 = require("vim.ui.clipboard.osc52")
+  local function paste() return { vim.fn.split(vim.fn.getreg(""), "\n"), vim.fn.getregtype("") } end
+  vim.g.clipboard = {
+    name = "OSC 52",
+    copy = { ["+"] = osc52.copy("+"), ["*"] = function() end },
+    paste = { ["+"] = paste, ["*"] = paste },
+  }
+end
+
 -- Synchronized output (DEC 2026) made tmux 3.8 send about 2.5 times the
 -- bytes per redraw to the terminal: scrolling a large file in splits was
 -- slow. tmux before 3.8 does not pass it on.
