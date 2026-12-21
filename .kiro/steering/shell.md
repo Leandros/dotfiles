@@ -1,7 +1,7 @@
 ---
 inclusion: fileMatch
-fileMatchPattern: [".zshrc", ".lesskey", "bin/fzf-cache", "bin/pbcopy", "bin/pbpaste", "test/fzf-cache/**", "test/zsh-clipboard/**", "test/lesskey/**", "test/zsh-flash/**"]
-paths: [".zshrc", ".lesskey", "bin/fzf-cache", "bin/pbcopy", "bin/pbpaste", "test/fzf-cache/**", "test/zsh-clipboard/**", "test/lesskey/**", "test/zsh-flash/**"]
+fileMatchPattern: [".zshrc", ".lesskey", "bin/fzf-cache", "bin/pbcopy", "bin/pbpaste", "test/fzf-cache/**", "test/zsh-clipboard/**", "test/lesskey/**", "test/zsh-flash/**", "test/zsh-paste/**"]
+paths: [".zshrc", ".lesskey", "bin/fzf-cache", "bin/pbcopy", "bin/pbpaste", "test/fzf-cache/**", "test/zsh-clipboard/**", "test/lesskey/**", "test/zsh-flash/**", "test/zsh-paste/**"]
 ---
 
 # Shell
@@ -42,6 +42,14 @@ Topic file of the dotfiles steering; `dotfiles.md` has the workflow, bootstrap a
   PATH (`${commands[direnv]:+direnv}` in `plugins`): without the devtools
   category the plugin printed a warning in every shell. `verify.sh` checks
   `zsh -i` for it.
+- Terminal paste (`_paste_strip_newline`, bound as `bracketed-paste`):
+  drops trailing newlines, and since 2026-12-17 replaces an active region
+  (`_paste_cut_region`), as zsh's own widget does; it had inserted at the
+  cursor inside the selection. Vi visual mode includes the character under
+  the cursor (`KEYMAP` is vicmd there); line mode (`REGION_ACTIVE` 2)
+  replaces the lines' text and keeps the line breaks around them (zsh's own
+  joined the lines). One undo restores the selection. Test:
+  `test/zsh-paste/test.sh` (zpty).
 - Flash jump (2026-12-16): `t` in vi normal mode, flash.nvim's jump in
   pure zsh (`# >>> flash jump` block of `.zshrc`, widget `flash-jump`;
   replaces zsh's `vi-find-next-char-skip`, as `t` in nvim; `T` stays
@@ -65,4 +73,4 @@ Topic file of the dotfiles steering; `dotfiles.md` has the workflow, bootstrap a
 
 ## Tests
 
-- `test/fzf-cache/test.sh`, `test/zsh-flash/test.sh`.
+- `test/fzf-cache/test.sh`, `test/zsh-flash/test.sh`, `test/zsh-paste/test.sh`.

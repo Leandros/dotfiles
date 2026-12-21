@@ -288,12 +288,39 @@ source $ZSH/oh-my-zsh.sh
 
 # Whole-line copies end with a newline; pasted literally it becomes an empty
 # second line and the cursor sits at its start. Drop trailing newlines.
+# With a selection (vi visual mode) the paste replaces it, as zsh's own
+# widget does; in line mode the lines' text, so the line breaks around them
+# stay.
+_paste_cut_region() {
+    local -i lo=$(( MARK < CURSOR ? MARK : CURSOR )) hi=$(( MARK < CURSOR ? CURSOR : MARK ))
+    local -i start=lo end=hi
+    if (( REGION_ACTIVE == 2 )); then
+        local head=${BUFFER[1,lo]} tail=${BUFFER[hi+1,-1]}
+        start=0
+        if [[ $head == *$'\n'* ]]; then
+            start=$(( ${#${head%$'\n'*}} + 1 ))
+        fi
+        end=$(( hi + ${#${tail%%$'\n'*}} ))
+    elif [[ $KEYMAP != (viins|main|emacs) ]]; then
+        # Vi visual mode includes the character under the cursor.
+        end=$(( hi + 1 ))
+    fi
+
+    BUFFER=${BUFFER[1,start]}${BUFFER[end+1,-1]}
+    CURSOR=start
+    REGION_ACTIVE=0
+}
+
 _paste_strip_newline() {
     local content
     zle .bracketed-paste -N content
     while [[ $content == *$'\n' ]]; do
         content=${content%$'\n'}
     done
+
+    if (( REGION_ACTIVE )); then
+        _paste_cut_region
+    fi
     LBUFFER+=$content
 }
 zle -N bracketed-paste _paste_strip_newline
