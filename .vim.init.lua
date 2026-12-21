@@ -2244,45 +2244,6 @@ local spec = {
     end,
   },
 
-  -- ━━ Prettier ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-  {
-
-    "cofyc/vim-uncrustify",
-    ft = { "cpp", "c", "cs", "objc", "objcpp" },
-    config = function()
-      _G.GetUncrustifyCfg = function()
-        local filename = vim.api.nvim_buf_get_name(0)
-        local files = vim.fs.find({ ".uncrustify.cfg" }, { upward = true, path = vim.fs.dirname(filename), type = "file" })
-        if #files == 0 then return 0 end
-        vim.g.uncrustify_cfg_file_path = files[1]
-        return 1
-      end
-
-      _G.UncrustifyWrapper = function(language)
-        _G.GetUncrustifyCfg()
-        vim.cmd("call Uncrustify('" .. language .. "')")
-      end
-
-      _G.RangeUncrustifyWrapper = function(language)
-        _G.GetUncrustifyCfg()
-        vim.cmd("call('Uncrustify2', extend('" .. language .. "', , [a:firstline, a:lastline])")
-      end
-
-      -- stylua: ignore start
-      autocmd(nil, { "FileType" }, "c", function() noremap("<C-f>", ":call v:lua.UncrustifyWrapper('c')<CR>", { buffer = true }) end)
-      autocmd(nil, { "FileType" }, "c", function() vnoremap("<C-f>", ":call v:lua.RangeUncrustifyWrapper('c')<CR>", { buffer = true }) end)
-      autocmd(nil, { "FileType" }, "cs", function() noremap("<C-f>", ":call v:lua.UncrustifyWrapper('cs')<CR>", { buffer = true }) end)
-      autocmd(nil, { "FileType" }, "cs", function() vnoremap("<C-f>", ":call v:lua.RangeUncrustifyWrapper('cs')<CR>", { buffer = true }) end)
-      autocmd(nil, { "FileType" }, "cpp", function() noremap("<C-f>", ":call v:lua.UncrustifyWrapper('cpp')<CR>", { buffer = true }) end)
-      autocmd(nil, { "FileType" }, "cpp", function() vnoremap("<C-f>", ":call v:lua.RangeUncrustifyWrapper('cpp')<CR>", { buffer = true }) end)
-      autocmd(nil, { "FileType" }, "objc", function() noremap("<C-f>", ":call v:lua.UncrustifyWrapper('objc')<CR>", { buffer = true }) end)
-      autocmd(nil, { "FileType" }, "objc", function() vnoremap("<C-f>", ":call v:lua.RangeUncrustifyWrapper('objc')<CR>", { buffer = true }) end)
-      autocmd(nil, { "FileType" }, "objcpp", function() noremap("<C-f>", ":call v:lua.UncrustifyWrapper('objcpp')<CR>", { buffer = true }) end)
-      autocmd(nil, { "FileType" }, "objcpp", function() vnoremap("<C-f>", ":call v:lua.RangeUncrustifyWrapper('objcpp')<CR>", { buffer = true }) end)
-      -- stylua: ignore end
-    end,
-  },
-
   -- ━━ autotag (autoclose html) ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
   {
     "windwp/nvim-ts-autotag",
@@ -4531,6 +4492,35 @@ local spec = {
       local autocmd = vim.api.nvim_create_autocmd
       local util = require("formatter.util")
 
+      -- C family: uncrustify, or clang-format where uncrustify is not
+      -- installed. The nearest project config below $HOME picks the
+      -- formatter; without one, each reads its default in $HOME
+      -- (~/.uncrustify.cfg, ~/.clang-format: links into the dotfiles).
+      -- The job runs in nvim's cwd: clang-format gets the full path (it
+      -- looks for its config from the file's directory), uncrustify always
+      -- -c (its own search starts in the cwd; in ~/.dotfiles it took the
+      -- .uncrustify directory and used its built-in defaults).
+      local function c_family_formatter(lang)
+        return function()
+          local file = vim.api.nvim_buf_get_name(0)
+          local config = vim.fs.find({ ".uncrustify.cfg", ".clang-format", "_clang-format" }, {
+            upward = true,
+            path = vim.fs.dirname(file),
+            stop = vim.env.HOME,
+            type = "file",
+          })[1]
+          local name = config and vim.fs.basename(config)
+          if vim.fn.executable("uncrustify") == 1 and name ~= ".clang-format" and name ~= "_clang-format" then
+            local default = vim.fs.joinpath(vim.env.HOME, ".uncrustify.cfg")
+            if not config and vim.uv.fs_stat(default) then config = default end
+            local args = { "-q", "-l", lang }
+            if config then vim.list_extend(args, { "-c", util.escape_path(config) }) end
+            return { exe = "uncrustify", args = args, stdin = true }
+          end
+          return { exe = "clang-format", args = { "-assume-filename", util.escape_path(file) }, stdin = true }
+        end
+      end
+
       local filetypes = {
         sh = {
           require("formatter.filetypes.sh").shfmt,
@@ -4554,18 +4544,11 @@ local spec = {
             }
           end,
         },
-        cpp = {
-          function()
-            return {
-              exe = "clang-format",
-              args = {
-                "-assume-filename",
-                util.escape_path(util.get_current_buffer_file_name()),
-              },
-              stdin = true,
-            }
-          end,
-        },
+        c = { c_family_formatter("C") },
+        cpp = { c_family_formatter("CPP") },
+        cs = { c_family_formatter("CS") },
+        objc = { c_family_formatter("OC") },
+        objcpp = { c_family_formatter("OC+") },
         lua = {
           require("formatter.filetypes.lua").stylua,
         },

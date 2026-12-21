@@ -71,6 +71,7 @@ and `paths` with the same list; a link
 | `bin/fzf-cache` | `~/bin`, link, always |
 | `git/difftastic.gitconfig` | `~/.config/git/difftastic.gitconfig`, link, devtools (`install_difftastic`); `.gitconfig` includes it (git skips a missing include), so `diff.external = difft` only where difft is installed |
 | `.lesskey` | `~/.lesskey`, link, always (`install_lesskey` in `link_dotfiles`); less < 582 also gets `~/.less` compiled by `lesskey` |
+| `.clang-format`, `.uncrustify.cfg` | `$HOME`, links, always (`link_dotfiles`): the C-family formatters' defaults (`nvim.md`). `.uncrustify/` (`cxx.cfg`, `c.cfg`, `linux.cfg`, `csharp.cfg`) is not linked |
 | `.gdbinit`, `.gdbinit.local`, `.gdb.py`, `.lldbinit` | `$HOME`, links, devtools (`install_debuggers`); `.gdbinit` sources the other two gdb files |
 | `bin/{pbcopy,pbpaste}` | `~/bin`, links, Linux (macOS has its own) |
 | `.config/{sway,fuzzel,sway-easyfocus}`, `.config/systemd/user/sway-session.target`, `xkb` (as `~/.config/xkb`) | `$HOME`, links, desktop-wayland only |

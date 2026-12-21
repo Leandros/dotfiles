@@ -149,6 +149,9 @@ check_link "$HOME/bin/pbcopy" "$D/bin/pbcopy"
 check_link "$HOME/bin/pbpaste" "$D/bin/pbpaste"
 check_link "$HOME/.vsnip" "$D/.vsnip"
 check_link "$HOME/.lesskey" "$D/.lesskey"
+# The C-family formatters' defaults (nvim's <C-f>); a project's own wins.
+check_link "$HOME/.clang-format" "$D/.clang-format"
+check_link "$HOME/.uncrustify.cfg" "$D/.uncrustify.cfg"
 # less before 582 reads only the binary ~/.less (install_lesskey compiles it).
 less_version="$(less --version 2>/dev/null | sed -n 's/^less \([0-9][0-9]*\).*/\1/p')"
 if [[ -z "$less_version" ]]; then
@@ -278,6 +281,7 @@ check_devtools() {
     check_version lazygit "version=$LAZYGIT_VERSION" lazygit --version
     check_version gh "gh version $GH_VERSION" gh --version
     check_difftastic
+    check_uncrustify
     if grep -q '^#compdef gh' /usr/local/share/zsh-completions/_gh 2>/dev/null; then
         ok "gh zsh completion"
     else
@@ -384,6 +388,20 @@ check_devtools() {
     wait "$lspmux_pid" 2>/dev/null || true
 }
 
+# uncrustify formats with the linked ~/.uncrustify.cfg: 4-space indents
+# (its built-in default is tabs). The config keeps a one-line function on
+# one line: the if makes it split.
+check_uncrustify() {
+    check_version uncrustify "Uncrustify-$UNCRUSTIFY_VERSION" uncrustify --version
+    local out
+    out="$(printf 'int f(){if(1){return 1;}return 0;}\n' | uncrustify -q -l CPP -c "$HOME/.uncrustify.cfg" 2>/dev/null || true)"
+    if [[ "$out" == *$'\n    if (1) {\n        return 1;'* ]]; then
+        ok "uncrustify formats with ~/.uncrustify.cfg"
+    else
+        fail "uncrustify with ~/.uncrustify.cfg: $out"
+    fi
+}
+
 # git with the user's ~/.gitconfig: run.sh points GIT_CONFIG_GLOBAL at a
 # file of its own (safe.directory for /src), which hides it.
 user_git() {
@@ -422,7 +440,7 @@ check_no_devtools() {
     for path in /usr/local/bin/lazygit /usr/local/bin/gh /usr/local/share/zsh-completions/_gh \
         /usr/local/bin/difft "$HOME/.config/git/difftastic.gitconfig" \
         /usr/local/share/man/man1/gh.1 /usr/local/bin/direnv /usr/local/bin/lspmux \
-        /usr/local/bin/just /usr/local/bin/typst /usr/local/bin/stylua \
+        /usr/local/bin/just /usr/local/bin/typst /usr/local/bin/stylua /usr/local/bin/uncrustify \
         /usr/local/bin/aws /usr/local/aws-cli /usr/local/bin/tofu \
         "$HOME/.config/lazygit/config.yml" "$HOME/.config/lspmux/config.toml" \
         "$HOME/.gdbinit" "$HOME/.gdbinit.local" "$HOME/.gdb.py" "$HOME/.lldbinit" \

@@ -331,7 +331,7 @@ which-key shows the possible next keys after a short wait.
 | `ge` + upper-case letter | Same, as an LSP rename |
 | `ge.` | Pick the case from a list |
 | `Ctrl+a` (insert) | Insert a register (`Ctrl+r`) |
-| `Ctrl+f` | Format the file (visual: selection, C family only) |
+| `Ctrl+f` | Format the file (C family: uncrustify, else clang-format) |
 | `:w!!` | Write with sudo |
 
 ### Multiple cursors

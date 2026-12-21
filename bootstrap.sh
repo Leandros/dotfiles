@@ -90,6 +90,8 @@ readonly JUST_VERSION="1.59.0"
 readonly TYPST_VERSION="0.15.1"
 # https://github.com/JohnnyMorganz/StyLua/releases
 readonly STYLUA_VERSION="2.6.0"
+# https://github.com/uncrustify/uncrustify/tags (devtools; built from source)
+readonly UNCRUSTIFY_VERSION="0.84.0"
 # https://github.com/aws/aws-cli/tags (v2; devtools)
 readonly AWS_CLI_VERSION="2.43.3"
 # https://github.com/opentofu/opentofu/releases (devtools)
@@ -1304,6 +1306,29 @@ install_stylua() {
     mark_current stylua "$STYLUA_VERSION"
 }
 
+# C-family formatter, nvim's <C-f> (clang-format where it is missing).
+# Built from source: no Linux or macOS release binaries, and the distro
+# packages differ (Ubuntu 22.04 0.72, none on AL2 and AL2023). Needs CMake
+# 3.10, C++17 and, to generate its option tables, Python 3 (install_python's).
+install_uncrustify() {
+    is_current uncrustify "$UNCRUSTIFY_VERSION" "$PREFIX/bin/uncrustify" && return
+    local dir cmake python="$PREFIX/bin/python$PYTHON_VERSION"
+    dir="$(fetch_unpack "$GITHUB/uncrustify/uncrustify/archive/refs/tags/uncrustify-$UNCRUSTIFY_VERSION.tar.gz")"
+    # cmake3 on EL and AL2, as for nvim.
+    cmake="$(command -v cmake3 || command -v cmake)" || die "uncrustify: cmake not found"
+    (
+        mkdir "$(unpacked_root "$dir")/build"
+        cd "$(unpacked_root "$dir")/build"
+        # Python3_EXECUTABLE for CMake 3.12+, PYTHON_EXECUTABLE before.
+        quiet "$cmake" .. -DCMAKE_BUILD_TYPE=Release \
+            -DPython3_EXECUTABLE="$python" -DPYTHON_EXECUTABLE="$python"
+        quiet make -j "$(nproc_safe)"
+        install_bin uncrustify uncrustify
+        install_man uncrustify.1
+    )
+    mark_current uncrustify "$UNCRUSTIFY_VERSION"
+}
+
 readonly AWS_CLI_DIR="$PREFIX/aws-cli"
 
 # AWS CLI v2: AWS's bundled installer (its own Python; also AL2) into
@@ -1757,6 +1782,10 @@ link_dotfiles() {
 
     link "$d/.config/yazi" "$HOME/.config/yazi"
     install_lesskey
+    # The C-family formatters' defaults (nvim's <C-f>). A project's own
+    # config is nearer and wins.
+    link "$d/.clang-format" "$HOME/.clang-format"
+    link "$d/.uncrustify.cfg" "$HOME/.uncrustify.cfg"
     if category_selected devtools; then
         link "$d/AppData/Roaming/lazygit/config.yml" "$(lazygit_config_dir)/config.yml"
     fi
@@ -3608,6 +3637,7 @@ report() {
         print_version just just --version
         print_version typst typst --version
         print_version stylua stylua --version
+        print_version uncrustify uncrustify --version
         print_version aws-cli aws --version
         print_version tofu bash -c 'tofu --version | sed -n 1p'
         print_version rust-analyzer "$CARGO_HOME_DIR/bin/rust-analyzer" --version
@@ -3715,6 +3745,8 @@ run_all() {
     step mosh install_mosh
     step node install_node
     step python install_python
+    # After python: the build runs it.
+    category_step devtools uncrustify install_uncrustify
     step nnn install_nnn
 
     step link link_dotfiles

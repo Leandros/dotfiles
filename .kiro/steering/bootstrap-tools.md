@@ -104,6 +104,17 @@ Topic file of the dotfiles steering; `dotfiles.md` has the workflow, bootstrap a
   completion or page download once more. None for: lazygit, stylua, lspmux,
   tmux-fastcopy, tmux-flash, cliphist and the cargo desktop tools. verify.sh
   `check_docs`: the files, and compinit maps each command.
+- uncrustify (`install_uncrustify`, step `uncrustify`, devtools;
+  2026-12-21): built from the source tag (`UNCRUSTIFY_VERSION`) with
+  CMake (`cmake3` first, as nvim) and make, on every OS: no Linux or macOS
+  release binaries, and distro packages range from 0.72 (Ubuntu 22.04) to
+  none (AL2, AL2023). Needs C++17 and Python 3 at configure time (option
+  tables): `install_python`'s, so the step runs after `python`. Installs
+  the binary and `uncrustify.1`. `.uncrustify.cfg` is in the 0.66.1
+  format: 0.84 warns on stderr about 15 deprecated or retyped options
+  (`sp_cpp_lambda_paren`, `indent_shift = false`, ...) and still exits 0.
+  verify.sh `check_uncrustify` (version; 4-space indent with
+  `~/.uncrustify.cfg`, the built-in default is tabs).
 - difftastic (`install_difftastic`, step `difftastic`, devtools;
   2026-12-07): the release's `difft` (`DIFFTASTIC_VERSION`; x86_64 static
   musl, aarch64 glibc 2.18 build, macOS aarch64-apple-darwin; no man page or

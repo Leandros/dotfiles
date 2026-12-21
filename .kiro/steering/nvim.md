@@ -12,6 +12,19 @@ Topic file of the dotfiles steering; `dotfiles.md` has the workflow, bootstrap a
   = "Always"`; bootstrap installs it with devtools, `STYLUA_VERSION`, the
   release's static musl build on Linux). The file has old stylua diffs. Check only the changed lines;
   do not reformat the file.
+- C-family formatting (`<C-f>`, formatter.nvim, 2026-12-21; filetypes c,
+  cpp, cs, objc, objcpp): uncrustify, clang-format where uncrustify is not
+  installed or where the nearest project config is `.clang-format` /
+  `_clang-format` (`vim.fs.find` upward, `stop = $HOME`: the home links are
+  defaults, not a project's). uncrustify always gets `-c` (the project's
+  `.uncrustify.cfg`, else `~/.uncrustify.cfg`): its own search starts in
+  the cwd, nvim's, and in `~/.dotfiles` it matched the `.uncrustify`
+  directory and used its built-in defaults (tabs). clang-format gets the
+  buffer's full path: with the basename (before) it looked for
+  `.clang-format` from nvim's cwd, and with none found used LLVM (2
+  spaces). vim-uncrustify was removed (its `<C-f>` took over from the
+  second C buffer; its visual range map never parsed). Test:
+  `test/nvim-c-format/test.sh` (stub formatters, fake `HOME`).
 - Keyboard layout is Bone 2 (some comments wrongly say Colemak): `b r n s` =
   left up down right, `gn`/`gr` = `gj`/`gk`, `(`/`)` = half page, `S-n`/`S-r`
   scroll, `S-b`/`S-s` word back/forward, `w` = `e`. Leader is Space,
