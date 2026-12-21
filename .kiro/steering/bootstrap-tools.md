@@ -66,6 +66,12 @@ Topic file of the dotfiles steering; `dotfiles.md` has the workflow, bootstrap a
   firewalld's `mosh` service (UDP 60000-61000) in the `home` zone next to
   ssh (desktops only, as ssh); EC2 security groups are the user's. verify.sh starts `mosh-server new` and checks its
   `MOSH CONNECT` line.
+- zsh (`install_zsh`, basic; not on macOS): built from zsh.org's tarball.
+  zsh.org keeps only the newest release in `pub/` and moves older ones to
+  `pub/old/`: at 5.9.3's release (2026-12) the pinned 5.9.2 gave a 404 and
+  every fresh bootstrap stopped. `zsh_url` asks `pub/` (HEAD; curl retries
+  server errors, not a 404), else `pub/old/`. Test: `test/zsh-url/test.sh`
+  (curl stub).
 - tree-sitter CLI: built with cargo; release binaries need glibc 2.39.
 - yazi: the release's glibc build where glibc >= 2.39 (`YAZI_GNU_MIN_GLIBC`,
   Fedora 43+), else musl (Debian 12, Ubuntu 22.04, EL9, AL2, AL2023). Rust's

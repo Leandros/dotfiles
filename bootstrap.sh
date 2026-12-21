@@ -54,7 +54,7 @@ readonly TMUX_VERSION_MACOS="3.8a"
 readonly TMUX_FASTCOPY_VERSION="0.15.0"
 # https://github.com/Leandros/tmux-flash/releases
 readonly TMUX_FLASH_VERSION="0.2.0"
-# https://www.zsh.org/pub/
+# https://www.zsh.org/pub/ (older releases: pub/old/)
 readonly ZSH_VERSION_PIN="5.9.2"
 # https://github.com/junegunn/fzf/releases
 readonly FZF_VERSION="0.74.5"
@@ -851,6 +851,17 @@ clone_dotfiles() {
 # =============================================================================
 # Compiled tools
 # =============================================================================
+# zsh.org keeps only the newest release in pub/ and moves older ones to
+# pub/old/ (5.9.2 at 5.9.3's release: a 404 stopped bootstrap). curl
+# retries server errors, not a 404.
+zsh_url() {
+    local url="https://www.zsh.org/pub/zsh-$ZSH_VERSION_PIN.tar.xz"
+    if ! curl -fsIL --retry 3 --retry-delay 2 -o /dev/null "$url" 2>/dev/null; then
+        url="https://www.zsh.org/pub/old/zsh-$ZSH_VERSION_PIN.tar.xz"
+    fi
+    echo "$url"
+}
+
 install_zsh() {
     if [[ "$OS" == "macos" ]]; then
         # macOS ships zsh 5.9.
@@ -858,8 +869,9 @@ install_zsh() {
     fi
     is_current zsh "$ZSH_VERSION_PIN" "$PREFIX/bin/zsh" && return
 
-    local dir
-    dir="$(fetch_unpack "https://www.zsh.org/pub/zsh-$ZSH_VERSION_PIN.tar.xz")"
+    local dir url
+    url="$(zsh_url)"
+    dir="$(fetch_unpack "$url")"
     (
         cd "$(unpacked_root "$dir")"
         # --with-tcsetpgrp: configure cannot test it without a tty.
