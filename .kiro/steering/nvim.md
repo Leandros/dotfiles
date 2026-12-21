@@ -263,8 +263,14 @@ Topic file of the dotfiles steering; `dotfiles.md` has the workflow, bootstrap a
   removed. Test: `test/nvim-code-action-check/test.sh` (rustc's
   `while_true` fix "use `loop`: `loop`" after two lines added above it).
 - Docs in the browser: `:RustLsp openDocs` (rustaceanvim: local docs if
-  built, else the web page; `open` on macOS, sensible-browser or xdg-open
-  on Linux). The config's own `RustOpenDocs` was removed (2026-12-03): with
+  built, else the web page), on `<leader>K` (as cppman in C++ buffers) and
+  `<leader>do`. `tools.open_url` is `vim.ui.open` (2026-12-21): xdg-open
+  (macOS open), the desktop's default browser; rustaceanvim's own opener
+  tried sensible-browser first ($BROWSER, x-www-browser on Debian/Ubuntu;
+  `.zshrc` sets `BROWSER` to Chrome). On sway xdg-open is generic: the
+  `x-scheme-handler/https` / `text/html` handler (Firefox), `$BROWSER` only
+  as a fallback. Test: `test/nvim-rust-docs/test.sh` (throwaway crate,
+  rust-analyzer; stub openers on PATH). The config's own `RustOpenDocs` was removed (2026-12-03): with
   `vim.lsp.config` the `commands` table holds client command handlers, not
   user commands, so it was never callable (`CargoReload` has its own user
   command).

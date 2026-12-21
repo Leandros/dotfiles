@@ -2919,6 +2919,13 @@ local spec = {
             function() vim.cmd.RustLsp("openDocs") end,
             { silent = true, buffer = bufnr, desc = "LSP: Open docs in browser" }
           )
+          -- As in C++ buffers (cppman): the docs of the item under the cursor.
+          vim.keymap.set(
+            "n",
+            "<leader>K",
+            function() vim.cmd.RustLsp("openDocs") end,
+            { silent = true, buffer = bufnr, desc = "Rust docs in the browser" }
+          )
           -- Refresh rust-analyzer after Cargo.toml or proc-macro changes.
           -- Buffer-local like :RustLsp, which it calls.
           vim.api.nvim_buf_create_user_command(bufnr, "RebuildRustWorkspace", function()
@@ -3152,6 +3159,10 @@ local spec = {
               border = "rounded",
             },
             enable_nextest = false,
+            -- The default browser (xdg-open, macOS open). rustaceanvim's
+            -- opener tries sensible-browser first: $BROWSER or
+            -- x-www-browser on Debian/Ubuntu.
+            open_url = function(url) vim.ui.open(url) end,
           },
 
           -- DAP configuration
