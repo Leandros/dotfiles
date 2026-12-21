@@ -36,6 +36,17 @@ export DOTNET_CLI_TELEMETRY_OPTOUT=1
 export DISABLE_TELEMETRY=1
 export GOPATH="$HOME/gopath"
 
+# >>> no session bus
+# Without a session bus (ssh to a server), D-Bus clients start one with
+# dbus-launch and leave it running. gh's keyring lookup (lazygit runs `gh
+# auth token` at each start) left thousands, and they used up the user's
+# inotify instances (rust-analyzer got no file watcher). "disabled:" makes
+# them fail at once.
+if [[ $OSTYPE == linux* && -z ${DBUS_SESSION_BUS_ADDRESS:-} && ! -S ${XDG_RUNTIME_DIR:-/nonexistent}/bus ]]; then
+    export DBUS_SESSION_BUS_ADDRESS=disabled:
+fi
+# <<< no session bus
+
 # Profiling
 PROFILE_STARTUP=false
 if [[ "$PROFILE_STARTUP" == true ]]; then

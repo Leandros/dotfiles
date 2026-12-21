@@ -2962,11 +2962,11 @@ setup_desktop_apps() {
 # input source and the left Alt/Ctrl swap of the other desktops.
 readonly GNOME_INPUT_SCHEMA="org.gnome.desktop.input-sources"
 
-# gsettings on the session bus. Without one (bootstrap over ssh) in a
-# private bus: its dconf service writes the same user database, read at the
-# next login.
+# gsettings on the session bus. Without one (bootstrap over ssh; .zshrc
+# then sets "disabled:") in a private bus: its dconf service writes the same
+# user database, read at the next login.
 gnome_gsettings() {
-    if [[ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ]]; then
+    if [[ -n "${DBUS_SESSION_BUS_ADDRESS:-}" && "$DBUS_SESSION_BUS_ADDRESS" != disabled:* ]]; then
         gsettings "$@"
     else
         dbus-run-session -- gsettings "$@"

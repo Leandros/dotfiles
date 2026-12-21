@@ -1,7 +1,7 @@
 ---
 inclusion: fileMatch
-fileMatchPattern: [".zshrc", ".lesskey", "bin/fzf-cache", "bin/pbcopy", "bin/pbpaste", "test/fzf-cache/**", "test/zsh-clipboard/**", "test/lesskey/**", "test/zsh-flash/**", "test/zsh-paste/**"]
-paths: [".zshrc", ".lesskey", "bin/fzf-cache", "bin/pbcopy", "bin/pbpaste", "test/fzf-cache/**", "test/zsh-clipboard/**", "test/lesskey/**", "test/zsh-flash/**", "test/zsh-paste/**"]
+fileMatchPattern: [".zshrc", ".lesskey", "bin/fzf-cache", "bin/pbcopy", "bin/pbpaste", "test/fzf-cache/**", "test/zsh-clipboard/**", "test/lesskey/**", "test/zsh-flash/**", "test/zsh-paste/**", "test/zsh-dbus/**"]
+paths: [".zshrc", ".lesskey", "bin/fzf-cache", "bin/pbcopy", "bin/pbpaste", "test/fzf-cache/**", "test/zsh-clipboard/**", "test/lesskey/**", "test/zsh-flash/**", "test/zsh-paste/**", "test/zsh-dbus/**"]
 ---
 
 # Shell
@@ -42,6 +42,25 @@ Topic file of the dotfiles steering; `dotfiles.md` has the workflow, bootstrap a
   PATH (`${commands[direnv]:+direnv}` in `plugins`): without the devtools
   category the plugin printed a warning in every shell. `verify.sh` checks
   `zsh -i` for it.
+- No session bus (`# >>> no session bus` block, 2026-12-21): on Linux
+  without `DBUS_SESSION_BUS_ADDRESS` and `$XDG_RUNTIME_DIR/bus` (ssh to a
+  server; AL2's systemd 219 has no user bus) `.zshrc` exports
+  `DBUS_SESSION_BUS_ADDRESS=disabled:`. Without it D-Bus clients start a
+  bus with `dbus-launch` and leave it running: lazygit runs `gh auth token
+  --hostname github.com` twice at each start (its GitHub pull request
+  view; seen with strace), and gh's keyring lookup (Secret Service) left
+  one `dbus-daemon --fork --print-pid 4 --print-address 6 --session` each.
+  The dev desktop had 3,720 (Dec 7 to 21); 125 held the user's inotify
+  instances (`fs.inotify.max_user_instances` 128), so rust-analyzer
+  (`files.watcher = "server"`) started without a watcher (`notify error:
+  Too many open files` in `journalctl -u lspmux`) and never saw files
+  changed on disk, e.g. a build script's new `bindings.rs` in the same
+  `OUT_DIR` after `:RebuildRustWorkspace`. With `disabled:` gh fails the
+  lookup in 0.04 s and starts nothing. A real bus (desktops, systemd user
+  bus) and macOS stay unset; bootstrap's `gnome_gsettings` treats
+  `disabled:` as no bus (`dbus-run-session`). Test: `test/zsh-dbus/test.sh`
+  (the block with fixed input; a real `gh auth token` where gh and
+  dbus-launch exist and no bus runs).
 - Terminal paste (`_paste_strip_newline`, bound as `bracketed-paste`):
   drops trailing newlines, and since 2026-12-17 replaces an active region
   (`_paste_cut_region`), as zsh's own widget does; it had inserted at the
@@ -73,4 +92,4 @@ Topic file of the dotfiles steering; `dotfiles.md` has the workflow, bootstrap a
 
 ## Tests
 
-- `test/fzf-cache/test.sh`, `test/zsh-flash/test.sh`, `test/zsh-paste/test.sh`.
+- `test/fzf-cache/test.sh`, `test/zsh-flash/test.sh`, `test/zsh-paste/test.sh`, `test/zsh-dbus/test.sh`.

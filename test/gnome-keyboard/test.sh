@@ -113,4 +113,10 @@ out="$(run de "")" || fail "no bus: $out"
 expect "no bus: still set" "[('xkb', 'de'), ('xkb', 'bone2')]" "$(value sources)"
 if grep -q '^dbus-run-session' "$CALLS"; then ok "no bus: dbus-run-session"; else fail "no bus: gsettings without dbus-run-session"; fi
 
+# .zshrc sets "disabled:" without a session bus (ssh): no bus either.
+rm -rf "$STORE"
+out="$(run de "disabled:")" || fail "disabled: $out"
+expect "disabled: still set" "[('xkb', 'de'), ('xkb', 'bone2')]" "$(value sources)"
+if grep -q '^dbus-run-session' "$CALLS"; then ok "disabled: dbus-run-session"; else fail "disabled: gsettings without dbus-run-session"; fi
+
 exit "$FAILED"

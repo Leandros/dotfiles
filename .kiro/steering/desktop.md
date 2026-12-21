@@ -36,7 +36,8 @@ Topic file of the dotfiles steering; `dotfiles.md` has the workflow, bootstrap a
   first. mutter 49.4 compiles `bone2` from `~/.config/xkb` (libxkbcommon
   default include paths) and gnome-desktop 3/4 lists it from
   `xkb/rules/evdev.xml` (user registry; checked in `almalinux:10`, not in a
-  real GNOME session). Without a session bus (bootstrap over ssh) gsettings
+  real GNOME session). Without a session bus (bootstrap over ssh; also
+  `DBUS_SESSION_BUS_ADDRESS=disabled:`, which `.zshrc` sets there) gsettings
   runs in `dbus-run-session` (package `dbus-daemon`); the private dconf
   service writes the same `~/.config/dconf/user`, read at the next login.
   `kb` does not handle GNOME: GNOME's switcher (Super+Space) instead. Test:
