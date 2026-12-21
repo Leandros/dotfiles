@@ -63,7 +63,7 @@ if [[ "Darwin" == "`uname`" ]]; then
     fi
 
     # Mac specificts.
-    export BROWSER="/Applications/Google\ Chrome.app/Contents/MacOS/Google\ Chrome"
+    export BROWSER="/Applications/Firefox.app/Contents/MacOS/firefox"
     export FLAGS_GETOPT_CMD="$HOMEBREW_PREFIX/opt/gnu-getopt/bin/getopt"
     export GREP_OPTIONS='--color=always'
     export GREP_COLOR='1;35;40'
@@ -136,7 +136,7 @@ elif [[ "Linux" == "`uname`" ]]; then
     }
 
     # Linux specifics.
-    export BROWSER="/usr/bin/google-chrome-stable"
+    export BROWSER="firefox"
     export PNPM_HOME="$HOME/.local/share/pnpm"
 
     if [[ "$TERM" == "rxvt-unicode" ]]; then
