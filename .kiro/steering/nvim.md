@@ -25,6 +25,17 @@ Topic file of the dotfiles steering; `dotfiles.md` has the workflow, bootstrap a
   spaces). vim-uncrustify was removed (its `<C-f>` took over from the
   second C buffer; its visual range map never parsed). Test:
   `test/nvim-c-format/test.sh` (stub formatters, fake `HOME`).
+- `<leader>K` (2026-12-21; buffer-local in c, cpp, objcpp): cppman's page
+  of the symbol under the cursor in a split below (scratch buffer,
+  filetype man, `q` closes). The query is clangd's qualified name
+  (`textDocument/symbolInfo`: `containerName` + `name`, e.g.
+  `std::vector::push_back`, `std::basic_string::size`; inline namespaces
+  already stripped); cppman shows the first match, so the bare word gave
+  `std::list`'s `push_back`. Without clangd: `<cword>`. Async (request and
+  `vim.system`). clangd is enabled where `clangd` is executable: the Mason
+  loop enables only Mason's servers, so the clangd config (2025-11) never
+  started on Fedora (`clang-tools-extra`). Test: `test/nvim-cppman/test.sh`
+  (stub cppman; real clangd if installed).
 - Keyboard layout is Bone 2 (some comments wrongly say Colemak): `b r n s` =
   left up down right, `gn`/`gr` = `gj`/`gk`, `(`/`)` = half page, `S-n`/`S-r`
   scroll, `S-b`/`S-s` word back/forward, `w` = `e`. Leader is Space,

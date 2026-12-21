@@ -282,6 +282,7 @@ check_devtools() {
     check_version gh "gh version $GH_VERSION" gh --version
     check_difftastic
     check_uncrustify
+    check_cppman
     if grep -q '^#compdef gh' /usr/local/share/zsh-completions/_gh 2>/dev/null; then
         ok "gh zsh completion"
     else
@@ -402,6 +403,19 @@ check_uncrustify() {
     fi
 }
 
+# cppman shows a cppreference.com page (fetched, rendered with groff):
+# nvim's <leader>K in C++ buffers.
+check_cppman() {
+    check_version cppman "Ver $CPPMAN_VERSION" cppman --version
+    local out
+    out="$(cppman --force-columns 80 std::vector::push_back 2>&1 || true)"
+    if [[ "$out" == *"NAME"*"push_back"*"SYNOPSIS"* ]]; then
+        ok "cppman std::vector::push_back"
+    else
+        fail "cppman std::vector::push_back: $(head -n 3 <<< "$out")"
+    fi
+}
+
 # git with the user's ~/.gitconfig: run.sh points GIT_CONFIG_GLOBAL at a
 # file of its own (safe.directory for /src), which hides it.
 user_git() {
@@ -440,7 +454,7 @@ check_no_devtools() {
     for path in /usr/local/bin/lazygit /usr/local/bin/gh /usr/local/share/zsh-completions/_gh \
         /usr/local/bin/difft "$HOME/.config/git/difftastic.gitconfig" \
         /usr/local/share/man/man1/gh.1 /usr/local/bin/direnv /usr/local/bin/lspmux \
-        /usr/local/bin/just /usr/local/bin/typst /usr/local/bin/stylua /usr/local/bin/uncrustify \
+        /usr/local/bin/just /usr/local/bin/typst /usr/local/bin/stylua /usr/local/bin/uncrustify /usr/local/bin/cppman \
         /usr/local/bin/aws /usr/local/aws-cli /usr/local/bin/tofu \
         "$HOME/.config/lazygit/config.yml" "$HOME/.config/lspmux/config.toml" \
         "$HOME/.gdbinit" "$HOME/.gdbinit.local" "$HOME/.gdb.py" "$HOME/.lldbinit" \

@@ -542,6 +542,46 @@ autocmd(augrp_ftcxx, { "FileType" }, "cpp", function() vim.opt_local.foldmethod 
 -- Close all folds.
 autocmd(augrp_ftcxx, { "BufRead" }, "*.cxx,*.hxx,*.cpp,*.hpp", function() vim.cmd("normal zM") end)
 
+-- C++ reference (cppman: cppreference.com) of the symbol under the cursor,
+-- in a split. The query is clangd's qualified name (textDocument/symbolInfo:
+-- std::vector::push_back); cppman shows the first match, so the bare word
+-- gave std::list's push_back. Without clangd: the word. Piped, cppman
+-- prints the page as plain text.
+local function cppman_show(query)
+  local function show(res)
+    local lines = vim.split(vim.trim(res.stdout or ""), "\n")
+    if res.code ~= 0 or #lines < 2 then
+      vim.notify(("cppman %s: %s"):format(query, vim.trim((res.stdout or "") .. (res.stderr or ""))), vim.log.levels.WARN)
+      return
+    end
+    local buf = vim.api.nvim_create_buf(false, true)
+    vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
+    vim.bo[buf].modifiable = false
+    vim.bo[buf].bufhidden = "wipe"
+    vim.bo[buf].filetype = "man"
+    vim.api.nvim_open_win(buf, true, { split = "below" })
+    vim.keymap.set("n", "q", "<cmd>close<CR>", { buffer = buf, desc = "Close" })
+  end
+  local width = math.min(vim.o.columns - 2, 120)
+  vim.system({ "cppman", "--force-columns", tostring(width), query }, { text = true }, vim.schedule_wrap(show))
+end
+
+local function cppman_lookup()
+  if vim.fn.executable("cppman") == 0 then return vim.notify("cppman is not installed", vim.log.levels.WARN) end
+  local word = vim.fn.expand("<cword>")
+  local client = vim.lsp.get_clients({ bufnr = 0, name = "clangd" })[1]
+  if not client then return cppman_show(word) end
+  local params = vim.lsp.util.make_position_params(0, client.offset_encoding)
+  client:request("textDocument/symbolInfo", params, function(_, result)
+    local sym = result and result[1]
+    if not (sym and sym.name) then return cppman_show(word) end
+    cppman_show((sym.containerName ~= vim.NIL and sym.containerName or "") .. sym.name)
+  end, 0)
+end
+
+local function map_cppman() vim.keymap.set("n", "<leader>K", cppman_lookup, { buffer = true, desc = "C++ reference (cppman)" }) end
+autocmd(augrp_ftcxx, { "FileType" }, "c,cpp,objcpp", map_cppman)
+
 -- ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 -- ┃           Keep split proportions on resize              ┃
 -- ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
@@ -2817,6 +2857,9 @@ local spec = {
           fallbackFlags = { "-std=c++17" },
         },
       })
+      -- The Mason loop below enables only Mason's servers; clangd comes from
+      -- the distro (Fedora: clang-tools-extra) or Xcode.
+      if vim.fn.executable("clangd") == 1 then vim.lsp.enable("clangd") end
 
       -- ━━ rust-analyzer ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
       -- rust-analyzer >= 2026-09-24 sends the display label ("derive(…)") as

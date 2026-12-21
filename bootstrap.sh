@@ -92,6 +92,8 @@ readonly TYPST_VERSION="0.15.1"
 readonly STYLUA_VERSION="2.6.0"
 # https://github.com/uncrustify/uncrustify/tags (devtools; built from source)
 readonly UNCRUSTIFY_VERSION="0.84.0"
+# https://pypi.org/project/cppman/ (devtools; a uv tool)
+readonly CPPMAN_VERSION="0.6.3"
 # https://github.com/aws/aws-cli/tags (v2; devtools)
 readonly AWS_CLI_VERSION="2.43.3"
 # https://github.com/opentofu/opentofu/releases (devtools)
@@ -1706,6 +1708,7 @@ install_virt() {
 # Python
 # =============================================================================
 readonly UV_SYSTEM_PYTHON_DIR="$PREFIX/share/uv/python"
+readonly UV_SYSTEM_TOOL_DIR="$PREFIX/share/uv/tools"
 
 install_python() {
     # Installs python3.X into PREFIX/bin for all users. System python untouched.
@@ -1713,6 +1716,35 @@ install_python() {
         UV_PYTHON_INSTALL_DIR="$UV_SYSTEM_PYTHON_DIR" \
         UV_PYTHON_BIN_DIR="$PREFIX/bin" \
         "$PREFIX/bin/uv" python install -q --no-cache "$PYTHON_VERSION"
+}
+
+# C++ reference pages from cppreference.com (nvim's <leader>K in C++
+# buffers): a uv tool on install_python's Python, its command in
+# $PREFIX/bin for all users. Pages are fetched on first use into
+# ~/.cache/cppman (`cppman -c` caches all) and rendered with groff, which
+# the slim images and macOS 13+ lack.
+install_cppman() {
+    case "$DISTRO" in
+        debian|ubuntu)
+            $SUDO env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends groff-base
+            ;;
+        amzn2)
+            $SUDO yum install -y -q groff-base
+            ;;
+        amzn2023|fedora|rhel)
+            $SUDO dnf install -y -q groff-base
+            ;;
+        macos)
+            brew_install groff
+            ;;
+    esac
+    is_current cppman "$CPPMAN_VERSION" "$PREFIX/bin/cppman" && return
+    run_root_env \
+        UV_TOOL_DIR="$UV_SYSTEM_TOOL_DIR" \
+        UV_TOOL_BIN_DIR="$PREFIX/bin" \
+        UV_PYTHON_INSTALL_DIR="$UV_SYSTEM_PYTHON_DIR" \
+        "$PREFIX/bin/uv" tool install -q --no-cache --python "$PREFIX/bin/python$PYTHON_VERSION" "cppman==$CPPMAN_VERSION"
+    mark_current cppman "$CPPMAN_VERSION"
 }
 
 setup_nvim_python() {
@@ -3638,6 +3670,7 @@ report() {
         print_version typst typst --version
         print_version stylua stylua --version
         print_version uncrustify uncrustify --version
+        print_version cppman bash -c 'cppman --version | sed -n "1s/.* Ver /cppman /p"'
         print_version aws-cli aws --version
         print_version tofu bash -c 'tofu --version | sed -n 1p'
         print_version rust-analyzer "$CARGO_HOME_DIR/bin/rust-analyzer" --version
@@ -3745,8 +3778,9 @@ run_all() {
     step mosh install_mosh
     step node install_node
     step python install_python
-    # After python: the build runs it.
+    # After python: uncrustify's build and cppman run it.
     category_step devtools uncrustify install_uncrustify
+    category_step devtools cppman install_cppman
     step nnn install_nnn
 
     step link link_dotfiles

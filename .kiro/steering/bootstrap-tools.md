@@ -115,6 +115,16 @@ Topic file of the dotfiles steering; `dotfiles.md` has the workflow, bootstrap a
   (`sp_cpp_lambda_paren`, `indent_shift = false`, ...) and still exits 0.
   verify.sh `check_uncrustify` (version; 4-space indent with
   `~/.uncrustify.cfg`, the built-in default is tabs).
+- cppman (`install_cppman`, step `cppman`, devtools; 2026-12-21): a uv
+  tool (`CPPMAN_VERSION`, PyPI) on `install_python`'s Python, as root:
+  `UV_TOOL_DIR` `$PREFIX/share/uv/tools`, the command in `$PREFIX/bin`.
+  0.6.3 follows cppreference.com's move from `/w/cpp/` to `/cpp/` (July
+  2026); older versions fetch broken URLs. Pages are fetched on first use
+  into `~/.cache/cppman` and rendered by its `pager.sh` with groff:
+  `groff-base` (not in the slim images) or Homebrew's `groff` (macOS 13+
+  has none) every run. Piped, cppman prints plain text (nvim's
+  `<leader>K`, `nvim.md`). verify.sh `check_cppman` (version; fetches
+  `std::vector::push_back`: needs the network).
 - difftastic (`install_difftastic`, step `difftastic`, devtools;
   2026-12-07): the release's `difft` (`DIFFTASTIC_VERSION`; x86_64 static
   musl, aarch64 glibc 2.18 build, macOS aarch64-apple-darwin; no man page or
