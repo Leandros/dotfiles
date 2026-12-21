@@ -464,7 +464,7 @@ letter opens a new split at that border.
 | Key | Action |
 |---|---|
 | `K` | Documentation (Rust: with actions) |
-| `Space K` | Reference of the symbol under the cursor. C/C++: cppreference page (cppman; `q` closes). Rust: its docs in the default browser (local docs if installed, else docs.rs) |
+| `Space K` | Reference of the symbol under the cursor. C/C++: cppreference page (cppman; `q` closes). Rust: its docs in the default browser (local docs if installed, else docs.rs); over ssh/mosh the web URL is copied to the local clipboard |
 | `Ctrl+k` | Signature (normal and insert mode) |
 | `Ctrl+]` | Go to definition |
 | `Space ca` | Code actions (visual: for the selection; select the `use` lines for "Remove all unused imports"). Rust, unsaved edits: saves, waits for cargo check (statusline), then the list; press again to skip the wait |

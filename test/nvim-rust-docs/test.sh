@@ -1,13 +1,16 @@
 #!/usr/bin/env bash
 #
-# <leader>K in a Rust buffer opens the docs of the item under the cursor
-# (:RustLsp openDocs) through vim.ui.open: the desktop's default browser
-# (xdg-open, macOS open). rustaceanvim's own opener tried sensible-browser
-# first, which on Debian/Ubuntu follows $BROWSER or x-www-browser instead.
+# <leader>K in a Rust buffer: the docs of the item under the cursor.
+# Local (a display, or macOS): :RustLsp openDocs through vim.ui.open, the
+# desktop's default browser (xdg-open, macOS open); rustaceanvim's own
+# opener tried sensible-browser first, which on Debian/Ubuntu follows
+# $BROWSER or x-www-browser instead. Over ssh (no local browser): the web
+# URL (the local docs are files on the remote host) into the + register,
+# which the OSC 52 or tmux provider carries to the local terminal.
 #
-# Opens a throwaway crate with the repo's .vim.init.lua, records the URL
-# given to vim.ui.open. Stub xdg-open and sensible-browser come first on
-# PATH, so no browser opens.
+# Opens a throwaway crate with the repo's .vim.init.lua; records the URL
+# given to vim.ui.open and the text a fake clipboard provider gets. Stub
+# xdg-open and sensible-browser come first on PATH, so no browser opens.
 #
 # Needs the plugins installed (lazy.nvim data dir) and rust-analyzer.
 #
@@ -20,7 +23,7 @@ readonly INIT="$HERE/../../.vim.init.lua"
 TMP="$(mktemp -d)"
 readonly TMP
 trap 'rm -rf "$TMP"' EXIT
-readonly OUT="$TMP/out" CHECK="$TMP/check.lua" CRATE="$TMP/crate" STUBS="$TMP/stubs"
+readonly OUT="$TMP/out" CLIP="$TMP/clip" CHECK="$TMP/check.lua" CRATE="$TMP/crate" STUBS="$TMP/stubs"
 readonly TIMEOUT_S=240
 FAILED=0
 
@@ -41,7 +44,8 @@ EOF
         printf '#!/bin/sh\necho "%s $1" >> "%s/opened"\n' "$name" "$TMP" > "$STUBS/$name"
         chmod +x "$STUBS/$name"
     done
-    # Writes "ui.open <url>", "no map" or "no client".
+    # Writes "ui.open <url>", "clipboard <text>", "nothing", "no map" or
+    # "no client".
     cat > "$CHECK" <<EOF
 local function finish(text) vim.fn.writefile({ text }, "$OUT"); vim.cmd("qa!") end
 vim.cmd("edit $CRATE/src/main.rs")
@@ -52,14 +56,39 @@ local map = vim.fn.maparg("<leader>K", "n", false, true)
 if not map.callback and (map.rhs or "") == "" then return finish("no map") end
 local url
 vim.ui.open = function(u) url = u end
+local function clip() return vim.fn.filereadable("$CLIP") == 1 and vim.fn.readfile("$CLIP")[1] or nil end
 vim.api.nvim_win_set_cursor(0, { 2, 21 }) -- on Vec in Vec::new()
 -- rust-analyzer answers externalDocs once it has loaded std: retry.
 for _ = 1, 40 do
   vim.api.nvim_feedkeys(vim.keycode("<leader>K"), "x", false)
-  if vim.wait(3000, function() return url ~= nil end, 100) then break end
+  if vim.wait(3000, function() return url ~= nil or clip() ~= nil end, 100) then break end
 end
-finish(url and ("ui.open " .. url) or "nothing opened")
+finish(url and ("ui.open " .. url) or clip() and ("clipboard " .. clip()) or "nothing")
 EOF
+}
+
+# A clipboard provider that writes + to $CLIP; set before the config, which
+# then keeps it.
+readonly FAKE_CLIPBOARD="lua vim.g.clipboard = { name = 'fake',
+  copy = { ['+'] = function(lines) vim.fn.writefile(lines, '$CLIP') end, ['*'] = function() end },
+  paste = { ['+'] = function() return {} end, ['*'] = function() return {} end } }"
+
+# $@: environment (env arguments). Prints the check's result.
+run() {
+    : > "$OUT"
+    rm -f "$CLIP" "$TMP/opened"
+    (cd "$CRATE" && env -u SSH_TTY -u SSH_CONNECTION -u DISPLAY -u WAYLAND_DISPLAY -u TMUX "$@" \
+        PATH="$STUBS:$PATH" timeout "$TIMEOUT_S" nvim --headless -u "$INIT" --cmd "$FAKE_CLIPBOARD" \
+        --cmd "autocmd VimEnter * ++once lua vim.defer_fn(function() dofile('$CHECK') end, 100)" \
+        > /dev/null 2>&1) || true
+    cat "$OUT"
+}
+
+# $1: description; $2: the check's result; $3: its expected prefix; $4: a
+# part of the URL.
+expect_url() {
+    if [[ "$2" == "$3 "*"$4"* ]]; then ok "$1"; else fail "$1: want '$3 ...$4...', got '$2'"; fi
+    if [[ -s "$TMP/opened" ]]; then fail "$1: an opener ran: $(sort -u "$TMP/opened")"; fi
 }
 
 main() {
@@ -67,22 +96,12 @@ main() {
     command -v rust-analyzer >/dev/null || { echo "SKIP: rust-analyzer not installed"; exit 0; }
     write_files
 
-    : > "$OUT"
-    (cd "$CRATE" && PATH="$STUBS:$PATH" timeout "$TIMEOUT_S" nvim --headless -u "$INIT" \
-        --cmd "autocmd VimEnter * ++once lua vim.defer_fn(function() dofile('$CHECK') end, 100)" \
-        > /dev/null 2>&1) || true
-    local got
-    got="$(cat "$OUT")"
-    if [[ "$got" == "ui.open "*"struct.Vec.html"* ]]; then
-        ok "<leader>K on Vec: vim.ui.open with Vec's docs"
-    else
-        fail "<leader>K on Vec: want vim.ui.open with struct.Vec.html, got '$got'"
-    fi
-    if [[ -s "$TMP/opened" ]]; then
-        fail "rustaceanvim's opener ran: $(cat "$TMP/opened")"
-    else
-        ok "no other opener ran"
-    fi
+    expect_url "local (display): vim.ui.open with Vec's docs" \
+        "$(run WAYLAND_DISPLAY=wayland-test)" "ui.open" "struct.Vec.html"
+    expect_url "ssh: the web URL in the clipboard" \
+        "$(run SSH_TTY=/dev/pts/9 SSH_CONNECTION="10.0.0.2 5000 10.0.0.1 22")" "clipboard" "https://doc.rust-lang.org/"
+    expect_url "no display (mosh): the web URL in the clipboard" \
+        "$(run)" "clipboard" "struct.Vec.html"
     exit "$FAILED"
 }
 

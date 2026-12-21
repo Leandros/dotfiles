@@ -269,8 +269,16 @@ Topic file of the dotfiles steering; `dotfiles.md` has the workflow, bootstrap a
   tried sensible-browser first ($BROWSER, x-www-browser on Debian/Ubuntu;
   `.zshrc` sets `BROWSER` to Chrome). On sway xdg-open is generic: the
   `x-scheme-handler/https` / `text/html` handler (Firefox), `$BROWSER` only
-  as a fallback. Test: `test/nvim-rust-docs/test.sh` (throwaway crate,
-  rust-analyzer; stub openers on PATH). The config's own `RustOpenDocs` was removed (2026-12-03): with
+  as a fallback. Over ssh or mosh (2026-12-21; `SSH_TTY`/`SSH_CONNECTION`,
+  or Linux without `DISPLAY`/`WAYLAND_DISPLAY`) no local browser: both maps
+  send `experimental/externalDocs` themselves and put the web URL
+  (doc.rust-lang.org, docs.rs; not the local `file://` docs, which are on
+  the remote host) into `+`, which the OSC 52 or tmux provider carries to
+  the local terminal, with a notice. A socket-forwarded opener (opener,
+  lemonade) was rejected (the user: a local daemon is too much; mosh
+  forwards no sockets). Test: `test/nvim-rust-docs/test.sh` (throwaway
+  crate, rust-analyzer; stub openers on PATH, a fake `g:clipboard`; local,
+  ssh and no-display cases). The config's own `RustOpenDocs` was removed (2026-12-03): with
   `vim.lsp.config` the `commands` table holds client command handlers, not
   user commands, so it was never callable (`CargoReload` has its own user
   command).

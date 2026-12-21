@@ -2913,19 +2913,28 @@ local spec = {
             "<cmd>lua vim.cmd.RustLsp({ 'hover', 'actions' })<CR>",
             { silent = true, buffer = bufnr, desc = "LSP: Hover" }
           )
-          vim.keymap.set(
-            "n",
-            "<leader>do",
-            function() vim.cmd.RustLsp("openDocs") end,
-            { silent = true, buffer = bufnr, desc = "LSP: Open docs in browser" }
-          )
-          -- As in C++ buffers (cppman): the docs of the item under the cursor.
-          vim.keymap.set(
-            "n",
-            "<leader>K",
-            function() vim.cmd.RustLsp("openDocs") end,
-            { silent = true, buffer = bufnr, desc = "Rust docs in the browser" }
-          )
+          -- The docs of the item under the cursor. Local: the browser
+          -- (openDocs, local docs if installed). Over ssh or mosh (no local
+          -- browser): the web URL (local docs are files on this host) into
+          -- the + register, which the OSC 52 or tmux provider carries to the
+          -- local terminal.
+          local function rust_docs()
+            local remote = env_set("SSH_TTY")
+              or env_set("SSH_CONNECTION")
+              or (vim.fn.has("mac") == 0 and not env_set("DISPLAY") and not env_set("WAYLAND_DISPLAY"))
+            if not remote then return vim.cmd.RustLsp("openDocs") end
+            local params = vim.lsp.util.make_position_params(0, client.offset_encoding)
+            client:request("experimental/externalDocs", params, function(_, res)
+              -- Older rust-analyzer: the web URL alone.
+              local url = type(res) == "string" and res or (type(res) == "table" and res.web or nil)
+              if not url then return vim.notify("No docs for the item under the cursor", vim.log.levels.WARN) end
+              vim.fn.setreg("+", url)
+              vim.notify("Docs URL copied: " .. url)
+            end, bufnr)
+          end
+          vim.keymap.set("n", "<leader>do", rust_docs, { silent = true, buffer = bufnr, desc = "LSP: Open docs in browser" })
+          -- As in C++ buffers (cppman).
+          vim.keymap.set("n", "<leader>K", rust_docs, { silent = true, buffer = bufnr, desc = "Rust docs in the browser" })
           -- Refresh rust-analyzer after Cargo.toml or proc-macro changes.
           -- Buffer-local like :RustLsp, which it calls.
           vim.api.nvim_buf_create_user_command(bufnr, "RebuildRustWorkspace", function()
