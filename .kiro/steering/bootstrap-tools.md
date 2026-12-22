@@ -158,7 +158,8 @@ Topic file of the dotfiles steering; `dotfiles.md` has the workflow, bootstrap a
   (`install_tofu`, step `tofu`, devtools): the release zip
   (`OPENTOFU_VERSION`, static Go binary). Both complete through
   bashcompinit in `.zshrc` (`complete -C aws_completer aws`, `complete -C
-  tofu tofu`, next to terraform's), not fpath files. Downloads from
+  tofu tofu`, next to terraform's), not fpath files; aws with `-o default`
+  (local paths, see `shell.md`). Downloads from
   `awscli.amazonaws.com` broke off mid-TLS with the VPN connected
   (2026-12-05); without it they work.
 - Rust is not pinned: `install_rust` runs `rustup toolchain install stable`

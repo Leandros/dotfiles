@@ -1322,7 +1322,10 @@ if (( $+commands[terraform] || $+commands[tofu] || $+commands[aws_completer] ));
     autoload -U +X bashcompinit && bashcompinit
     (( $+commands[terraform] )) && complete -o nospace -C "$commands[terraform]" terraform
     (( $+commands[tofu] )) && complete -o nospace -C "$commands[tofu]" tofu
-    (( $+commands[aws_completer] )) && complete -C "$commands[aws_completer]" aws
+    # aws_completer completes commands and options, not local paths (s3 cp
+    # build/...): -o default completes files when it gives nothing. Else
+    # zsh ran it once per matcher-list entry (0.2 s each) and found nothing.
+    (( $+commands[aws_completer] )) && complete -o default -C "$commands[aws_completer]" aws
 fi
 
 

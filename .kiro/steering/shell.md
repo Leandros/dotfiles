@@ -1,7 +1,7 @@
 ---
 inclusion: fileMatch
-fileMatchPattern: [".zshrc", ".lesskey", "bin/fzf-cache", "bin/pbcopy", "bin/pbpaste", "test/fzf-cache/**", "test/zsh-clipboard/**", "test/lesskey/**", "test/zsh-flash/**", "test/zsh-paste/**", "test/zsh-dbus/**", "AppData/Roaming/lazygit/**", "test/lazygit-clipboard/**"]
-paths: [".zshrc", ".lesskey", "bin/fzf-cache", "bin/pbcopy", "bin/pbpaste", "test/fzf-cache/**", "test/zsh-clipboard/**", "test/lesskey/**", "test/zsh-flash/**", "test/zsh-paste/**", "test/zsh-dbus/**", "AppData/Roaming/lazygit/**", "test/lazygit-clipboard/**"]
+fileMatchPattern: [".zshrc", ".lesskey", "bin/fzf-cache", "bin/pbcopy", "bin/pbpaste", "test/fzf-cache/**", "test/zsh-clipboard/**", "test/lesskey/**", "test/zsh-flash/**", "test/zsh-paste/**", "test/zsh-dbus/**", "AppData/Roaming/lazygit/**", "test/lazygit-clipboard/**", "test/zsh-aws-completion/**"]
+paths: [".zshrc", ".lesskey", "bin/fzf-cache", "bin/pbcopy", "bin/pbpaste", "test/fzf-cache/**", "test/zsh-clipboard/**", "test/lesskey/**", "test/zsh-flash/**", "test/zsh-paste/**", "test/zsh-dbus/**", "AppData/Roaming/lazygit/**", "test/lazygit-clipboard/**", "test/zsh-aws-completion/**"]
 ---
 
 # Shell
@@ -57,6 +57,16 @@ Topic file of the dotfiles steering; `dotfiles.md` has the workflow, bootstrap a
   PATH (`${commands[direnv]:+direnv}` in `plugins`): without the devtools
   category the plugin printed a warning in every shell. `verify.sh` checks
   `zsh -i` for it.
+- aws completion (2026-12-21): bashcompinit's `complete -o default -C
+  aws_completer aws`. aws_completer (AWS CLI v2, a PyInstaller binary,
+  0.2 s per start) completes commands, options and their values only; for
+  a local path (`s3 cp build/...`) it prints nothing, and without `-o
+  default` zsh ran it once per `matcher-list` entry (3, oh-my-zsh) and
+  completed nothing. A Ctrl-C meanwhile hit one start and printed its
+  `KeyboardInterrupt` traceback (`pyi_rth_setuptools`) into the line. It
+  makes no API calls (checked: no credential_process run, no connect) and
+  completes no `s3://` paths. Test: `test/zsh-aws-completion/test.sh`
+  (zpty, stub aws_completer counting calls).
 - No session bus (`# >>> no session bus` block, 2026-12-21): on Linux
   without `DBUS_SESSION_BUS_ADDRESS` and `$XDG_RUNTIME_DIR/bus` (ssh to a
   server; AL2's systemd 219 has no user bus) `.zshrc` exports
