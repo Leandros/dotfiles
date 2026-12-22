@@ -69,6 +69,7 @@ and `paths` with the same list; a link
 | `.wezterm.lua`, `.xinitrc`, `.xprofile`, `.xsession`, `.Xmodmap`, `.config/{i3,i3status,xremap,picom,eww}`, `.config/autorandr/postswitch` (the file only: profiles are per machine), `.config/systemd/user/i3-session.target` | `$HOME`, links, Xorg only |
 | `bin/{kb,i3status-kb,pwr,theme,flightmode,touchpad,charge,caffeinate,fan,smb,input-restore,bar,pkill-display,term,xrdp-keys,syncthing-status,screenshot,ws-pick,dropdown,scratchpad,idle-timeout,idle-why}` | `~/bin`, links, Xorg only |
 | `bin/fzf-cache` | `~/bin`, link, always |
+| `bin/git-delta` | `~/bin`, link, devtools (`install_delta`); `git delta <command>` |
 | `git/difftastic.gitconfig` | `~/.config/git/difftastic.gitconfig`, link, devtools (`install_difftastic`); `.gitconfig` includes it (git skips a missing include), so `diff.external = difft` only where difft is installed |
 | `.lesskey` | `~/.lesskey`, link, always (`install_lesskey` in `link_dotfiles`); less < 582 also gets `~/.less` compiled by `lesskey` |
 | `.clang-format`, `.uncrustify.cfg` | `$HOME`, links, always (`link_dotfiles`): the C-family formatters' defaults (`nvim.md`). `.uncrustify/` (`cxx.cfg`, `c.cfg`, `linux.cfg`, `csharp.cfg`) is not linked |
@@ -121,7 +122,7 @@ Report, Main.
   steps. Env: `BOOTSTRAP_CATEGORIES`, `BOOTSTRAP_XORG=1` (adds `desktop`;
   the prompt still runs), `BOOTSTRAP_DPI_SCALE`, `BOOTSTRAP_NONINTERACTIVE=1`,
   `BOOTSTRAP_DOTFILES_REPO`, `BOOTSTRAP_DOTFILES_REF`.
-- Categories: `basic` always; `devtools` (lazygit, gh, difftastic, direnv, just, typst, stylua, uncrustify, cppman, aws, tofu,
+- Categories: `basic` always; `devtools` (lazygit, gh, difftastic, delta, direnv, just, typst, stylua, uncrustify, cppman, aws, tofu,
   rust-analyzer, lspmux, codelldb, gdb, lldb, KVM/libvirt), `desktop` (the Xorg/i3 desktop) and `desktop-wayland`
   (sway, Fedora 43+ only: `wayland_supported`) and `business` (Zoom, Tailscale; the
   desktop's distros, `xorg_supported || desktop_apps_only`, needs no desktop category) are

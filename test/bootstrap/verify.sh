@@ -281,6 +281,7 @@ check_devtools() {
     check_version lazygit "version=$LAZYGIT_VERSION" lazygit --version
     check_version gh "gh version $GH_VERSION" gh --version
     check_difftastic
+    check_delta
     check_uncrustify
     check_cppman
     if grep -q '^#compdef gh' /usr/local/share/zsh-completions/_gh 2>/dev/null; then
@@ -294,7 +295,7 @@ check_devtools() {
         fail "gh man pages missing"
     fi
     check_version direnv  "$DIRENV_VERSION" direnv version
-    check_docs devtools "direnv.1 direnv-stdlib.1 direnv.toml.1 just.1" "just typst"
+    check_docs devtools "direnv.1 direnv-stdlib.1 direnv.toml.1 just.1" "just typst delta"
     check_version just    "just $JUST_VERSION" just --version
     check_version typst   "typst $TYPST_VERSION" typst --version
     check_version stylua  "stylua $STYLUA_VERSION" stylua --version
@@ -444,6 +445,28 @@ check_difftastic() {
     rm -rf "$repo"
 }
 
+# delta: installed and `git delta` linked; git's own pager stays.
+# test/delta/test.sh checks the output in a terminal.
+check_delta() {
+    check_version delta "delta $DELTA_VERSION" delta --version
+    check_link "$HOME/bin/git-delta" "$D/bin/git-delta"
+    if [[ -z "$(user_git config --get core.pager || true)" ]]; then
+        ok "git core.pager unchanged by delta"
+    else
+        fail "git core.pager: $(user_git config --get core.pager)"
+    fi
+    local repo out
+    repo="$(mktemp -d)"
+    user_git -C "$repo" init -q
+    printf 'fn main() {}\n' > "$repo/a.rs"
+    user_git -C "$repo" add a.rs
+    printf 'fn main() { let x = 1; }\n' > "$repo/a.rs"
+    # delta's line numbers: old and new number with ⋮ between them.
+    out="$(user_git -C "$repo" diff --no-ext-diff | delta --line-numbers 2>&1 || true)"
+    if [[ "$out" == *"⋮"* ]]; then ok "delta renders git's diff"; else fail "delta: $out"; fi
+    rm -rf "$repo"
+}
+
 check_no_devtools() {
     local path
     if [[ -z "$(user_git config --get diff.external || true)" ]]; then
@@ -453,6 +476,7 @@ check_no_devtools() {
     fi
     for path in /usr/local/bin/lazygit /usr/local/bin/gh /usr/local/share/zsh-completions/_gh \
         /usr/local/bin/difft "$HOME/.config/git/difftastic.gitconfig" \
+        /usr/local/bin/delta /usr/local/share/zsh-completions/_delta "$HOME/bin/git-delta" \
         /usr/local/share/man/man1/gh.1 /usr/local/bin/direnv /usr/local/bin/lspmux \
         /usr/local/bin/just /usr/local/bin/typst /usr/local/bin/stylua /usr/local/bin/uncrustify /usr/local/bin/cppman \
         /usr/local/bin/aws /usr/local/aws-cli /usr/local/bin/tofu \

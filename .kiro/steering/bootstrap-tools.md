@@ -135,13 +135,32 @@ Topic file of the dotfiles steering; `dotfiles.md` has the workflow, bootstrap a
   `diff.tool` (p4merge). lazygit has no difft renderer (the user's choice, 2026-12-07: difftastic
   sizes its columns to the content, so the split moved from file to file;
   lazygit gives it the pane's width through a pty, `COLUMNS`). Without
-  `git.diffRenderers` lazygit still shows git's diff with the global
+  `git.diffRenderers`, and with its `rawGit` entry (first since
+  2026-12-22, see delta), lazygit shows git's diff with the global
   `diff.external` set (checked in tmux). lazygit's
   `git.autoStageResolvedConflicts: false` (2026-12-08): it staged a binary
   conflict at once (no markers), with the new base's version, so the
   replayed commit's change was dropped. verify.sh
   `check_difftastic` (a Rust change: difft's `a.rs --- Rust` header) and
   no `diff.external` without devtools.
+- delta (`install_delta`, step `delta`, devtools; 2026-12-22, for
+  evaluation next to difftastic, the user's choice): the release's `delta`
+  (`DELTA_VERSION`; x86_64 static musl, aarch64 glibc 2.18 build, macOS
+  aarch64-apple-darwin), zsh completion from `delta --generate-completion
+  zsh`, no man page. Git's settings stay (no `core.pager`, no
+  `interactive.diffFilter`, `diff.external` still difft): `bin/git-delta`
+  (`~/bin`, so `git delta <command>`) runs one command with them set
+  (`git delta diff|show|log -p|add -p`); `diff` gets `--no-ext-diff`, as
+  an empty `-c diff.external=` fails ("cannot run"). Colors: tmux's
+  `@color-mode`, else `~/bin/theme`, else `LC_COLOR_SCHEME`, else dark;
+  `--syntax-theme='Solarized (<mode>)'`, `--line-numbers --navigate`.
+  lazygit: `git.diffRenderers` (0.66; `|` cycles, the first is the
+  default): `rawGit` "git" first (the view as before), then "delta" and
+  "delta side-by-side" (`--{{colorScheme}}`: lazygit asks the terminal;
+  `--width={{width}}`). Test: `test/delta/test.sh` (alias in a `script`
+  pty with `DELTA_PAGER=cat`; lazygit in a private tmux server, `|` three
+  times). delta's line numbers put `⋮` between old and new number;
+  lazygit's borders are `│`.
 - gh (`install_gh`, step `gh`, devtools; 2026-12-04): the release archive
   (`GH_VERSION`; static Go binary, also AL2; `macOS_arm64.zip` on macOS),
   its man pages into `$PREFIX/share/man/man1` (`gh.1` and `gh-*.1` of the

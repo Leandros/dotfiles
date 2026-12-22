@@ -68,6 +68,8 @@ readonly LAZYGIT_VERSION="0.66.1"
 readonly GH_VERSION="2.106.1"
 # https://github.com/Wilfred/difftastic/releases (devtools)
 readonly DIFFTASTIC_VERSION="0.72.0"
+# https://github.com/dandavison/delta/releases (devtools)
+readonly DELTA_VERSION="0.25.0"
 # https://github.com/astral-sh/uv/releases
 readonly UV_VERSION="0.13.1"
 # https://github.com/sharkdp/fd/releases
@@ -562,7 +564,7 @@ category_selected() {
 
 category_label() {
     case "$1" in
-        devtools) echo "dev tools (lazygit, gh, difftastic, direnv, just, typst, rust-analyzer, lspmux, codelldb, gdb, lldb)" ;;
+        devtools) echo "dev tools (lazygit, gh, difftastic, delta, direnv, just, typst, rust-analyzer, lspmux, codelldb, gdb, lldb)" ;;
         desktop)
             if desktop_apps_only; then
                 echo "desktop apps (GNOME, no X11)"
@@ -1164,6 +1166,27 @@ install_difftastic() {
         mark_current difftastic "$DIFFTASTIC_VERSION"
     fi
     link "$DOTFILES_DIR/git/difftastic.gitconfig" "$HOME/.config/git/difftastic.gitconfig"
+}
+
+# delta: a pager for git's line diffs, to try next to difftastic. Git's own
+# settings stay: `git delta <command>` (bin/git-delta) runs one command with
+# delta, and lazygit's `|` cycles to it. x86_64 has a static musl build,
+# aarch64 only a glibc one (glibc 2.18: also AL2).
+install_delta() {
+    if ! is_current delta "$DELTA_VERSION" "$PREFIX/bin/delta"; then
+        local target="$RUST_TARGET_LINUX_MUSL"
+        if [[ "$OS" == "macos" ]]; then
+            target="aarch64-apple-darwin"
+        elif [[ "$ARCH" == aarch64 ]]; then
+            target="aarch64-unknown-linux-gnu"
+        fi
+        local dir
+        dir="$(fetch_unpack "$GITHUB/dandavison/delta/releases/download/$DELTA_VERSION/delta-$DELTA_VERSION-$target.tar.gz")"
+        install_bin_from "$dir" delta
+        mark_current delta "$DELTA_VERSION"
+    fi
+    gen_zsh_compl delta "$PREFIX/bin/delta" --generate-completion zsh
+    link "$DOTFILES_DIR/bin/git-delta" "$HOME/bin/git-delta"
 }
 
 install_uv() {
@@ -3665,6 +3688,7 @@ report() {
         # sed reads all lines: with head, a SIGPIPE fails the pipe.
         print_version gh bash -c 'gh --version | sed -n 1p'
         print_version difft bash -c 'difft --version | sed -n 1p'
+        print_version delta delta --version
         print_version direnv direnv version
         print_version just just --version
         print_version typst typst --version
@@ -3755,6 +3779,7 @@ run_all() {
     category_step devtools lazygit install_lazygit
     category_step devtools gh install_gh
     category_step devtools difftastic install_difftastic
+    category_step devtools delta install_delta
     step uv install_uv
     step fd install_fd
     step dua install_dua
