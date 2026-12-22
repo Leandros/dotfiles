@@ -5,8 +5,10 @@
 # delta in the light or dark Solarized colors of the session.
 #
 # delta has no setting that picks a syntax theme per light or dark mode, so
-# this picks both: tmux's @color-mode in tmux (it follows the desktop and
-# LC_COLOR_SCHEME), else ~/bin/theme, else LC_COLOR_SCHEME, else dark.
+# this picks both, and the moved-line colors (zebra-dark or zebra-light in
+# git/delta.gitconfig): tmux's @color-mode in tmux (it follows the desktop
+# and LC_COLOR_SCHEME), else ~/bin/theme, else LC_COLOR_SCHEME, else dark.
+# Line numbers, navigate and side-by-side are in git/delta.gitconfig.
 #
 # Usage: delta-pager [delta options]
 # Test: test/delta/test.sh.
@@ -32,7 +34,9 @@ scheme() {
 main() {
     local mode
     mode="$(scheme)"
-    exec delta "--$mode" --syntax-theme="Solarized ($mode)" --line-numbers --navigate "$@"
+    # DELTA_FEATURES with "+" adds to git config's features; a --features
+    # option would replace them.
+    DELTA_FEATURES="+zebra-$mode" exec delta "--$mode" --syntax-theme="Solarized ($mode)" "$@"
 }
 
 main "$@"

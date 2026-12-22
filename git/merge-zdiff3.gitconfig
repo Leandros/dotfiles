@@ -1,0 +1,9 @@
+# Included from ~/.gitconfig after its [merge] (diff3), so this wins.
+# bootstrap.sh links it only where git is 2.35 or newer: older git (Ubuntu
+# 22.04: 2.34) has no zdiff3 and fails every merge on the value, even when a
+# later one overrides it.
+#
+# zdiff3: diff3, but lines both sides add at the start or end of a conflict
+# stay outside it.
+[merge]
+    conflictStyle = zdiff3

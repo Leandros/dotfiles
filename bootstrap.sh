@@ -1797,6 +1797,27 @@ tmux_conf_dir() {
 
 readonly VSNIP_INTERNAL_DIR="$HOME/.vsnip-internal"
 
+# git's zdiff3 conflict style came in 2.35; older git (Ubuntu 22.04: 2.34)
+# fails every merge on the value, even when a later one overrides it. So
+# .gitconfig keeps diff3, and git/merge-zdiff3.gitconfig, which it includes
+# after its [merge], is linked only where git has zdiff3; an older git
+# drops the link again.
+readonly GIT_ZDIFF3_MIN_VERSION="2.35"
+readonly MERGE_ZDIFF3_LINK="$HOME/.config/git/merge-zdiff3.gitconfig"
+
+link_merge_zdiff3() {
+    local version
+    version="$(git --version | awk '{print $3}')"
+    if version_ge "$version" "$GIT_ZDIFF3_MIN_VERSION"; then
+        link "$DOTFILES_DIR/git/merge-zdiff3.gitconfig" "$MERGE_ZDIFF3_LINK"
+        return
+    fi
+
+    if [[ "$(readlink "$MERGE_ZDIFF3_LINK" 2>/dev/null || true)" == "$DOTFILES_DIR/git/merge-zdiff3.gitconfig" ]]; then
+        rm -f "$MERGE_ZDIFF3_LINK"
+    fi
+}
+
 # less key bindings (Bone 2). less 582+ reads the source file ~/.lesskey
 # (and then ignores ~/.less); older less (AL2: 458) reads only the binary
 # ~/.less, which lesskey compiles from the source. Fedora's less 6xx+ has
@@ -1819,6 +1840,7 @@ link_dotfiles() {
 
     link "$d/.zsh" "$HOME/.zsh"
     link "$d/.gitconfig" "$HOME/.gitconfig"
+    link_merge_zdiff3
     link "$d/.gitignore_global" "$HOME/.gitignore_global"
     link "$d/.committemplate.txt" "$HOME/.committemplate.txt"
 

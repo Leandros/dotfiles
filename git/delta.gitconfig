@@ -10,6 +10,33 @@
 [interactive]
     diffFilter = ~/bin/delta-pager --color-only
 
+# delta, also in lazygit: line numbers; navigate (n/N in delta's less, ?/- in
+# this repo's .lesskey, jump between files and hunks); side by side from 140
+# columns, per hunk: a hunk that removes and adds lines in two columns, one
+# that only removes or adds in one.
+[delta]
+    line-numbers = true
+    navigate = true
+    side-by-side = hunk,140
+
+# git's colorMoved (zebra, .gitconfig) marks moved lines bold purple and blue
+# (removed) and bold cyan and yellow (added); delta shows them with syntax
+# colors on these backgrounds. From delta's zebra-dark and zebra-light
+# themes (themes.gitconfig), map-styles only. delta-pager and lazygit pick
+# the one of the mode.
+[delta "zebra-dark"]
+    map-styles = \
+        bold purple => syntax "#330f29", \
+        bold blue => syntax "#271344", \
+        bold cyan => syntax "#0d3531", \
+        bold yellow => syntax "#222f14"
+[delta "zebra-light"]
+    map-styles = \
+        bold purple => syntax "#feecf7", \
+        bold blue => syntax "#e5dff6", \
+        bold cyan => syntax "#d8fdf6", \
+        bold yellow => syntax "#f4ffe0"
+
 # Settings for `delta tui` (or delta alone in a repository).
 #
 # Bone 2 keys, as in nvim: n/r line down/up, B/S fold/unfold, ( and ) half

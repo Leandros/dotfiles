@@ -154,17 +154,29 @@ Topic file of the dotfiles steering; `dotfiles.md` has the workflow, bootstrap a
   (`~/bin`; the `~` is expanded by git's shell): delta has no per-mode
   syntax theme, so it picks `--dark|--light` and `--syntax-theme='Solarized
   (<mode>)'` from tmux's `@color-mode`, else `~/bin/theme`, else
-  `LC_COLOR_SCHEME`, else dark, plus `--line-numbers --navigate`
-  (`--navigate` jumps with less's next/previous match: `?`/`-` in
-  `.lesskey`). It replaced `bin/git-delta` (`git delta <command>`, the
+  `LC_COLOR_SCHEME`, else dark, and the moved-line colors of that mode
+  (`DELTA_FEATURES=+zebra-<mode>`: with `+` it adds to git config's
+  features; `--features=+x` does not work, `--features=x` replaces them).
+  delta settings in `[delta]` (2026-12-22, the user's choice), also read by
+  lazygit's delta: `line-numbers`, `navigate` (file labels start with `Δ`;
+  jumps with less's next/previous match, `?`/`-` in `.lesskey`),
+  `side-by-side = hunk,140` (from 140 columns a hunk that removes and adds
+  is in two columns, a one-sided hunk in one). colorMoved: `.gitconfig`'s
+  `diff.colorMoved = zebra` makes git mark moved lines bold purple/blue
+  (removed) and bold cyan/yellow (added); delta shows such raw styles as
+  they come, so `[delta "zebra-dark"]` and `"zebra-light"` (map-styles from
+  delta's themes.gitconfig) put them on faint backgrounds with syntax
+  colors; lazygit's entries pass `--features=zebra-{{colorScheme}}`. Find
+  the styles git emits with `git diff --color=always | delta --parse-ansi`. It replaced `bin/git-delta` (`git delta <command>`, the
   evaluation's opt-in; a link to nothing stays in `~/bin`). lazygit:
   `git.diffRenderers` (0.66; `|` cycles, the first is the default):
   "delta", "delta side-by-side" (`--width={{width}}`), `rawGit` "git";
   `--{{colorScheme}}` is lazygit's answer from the terminal. Test:
   `test/delta/test.sh` (a home with the repo's `.gitconfig` and the
   links; git in a `script` pty with `DELTA_PAGER=cat PAGER=cat`; `git
-  diff`, `show`, `add -p`, `df`; lazygit in a private tmux server, `|`
-  three times). delta's line numbers put `⋮` between old and new number;
+  diff`, `show`, `add -p`, `df`, navigate, side by side at 160 and 100
+  columns, an add-only hunk, moved-line backgrounds dark and light; lazygit
+  in a private tmux server, `|` three times). delta's line numbers put `⋮` between old and new number;
   lazygit's borders are `│`. verify.sh `check_delta`, and no `core.pager`
   without devtools.
   `delta tui` (or `delta` alone in a repository; experimental, gitu-based)
@@ -183,6 +195,18 @@ Topic file of the dotfiles steering; `dotfiles.md` has the workflow, bootstrap a
   have their own keys (unchanged). It reads `~/.gitconfig`, not
   `GIT_CONFIG_GLOBAL`. Test: `test/delta/test.sh` (tmux: no "Fix these key
   bindings", `n r S B`, the keys in its `h` help).
+- zdiff3 conflicts (2026-12-22, the user's choice; basic): git 2.35+.
+  git 2.34 (Ubuntu 22.04) fails every merge on the value ("fatal: unknown
+  style 'zdiff3' given for 'merge.conflictstyle'"), even when a later
+  include sets diff3 (checked in ubuntu:22.04). So `.gitconfig` keeps
+  `conflictstyle = diff3`, and `link_merge_zdiff3` (in `link_dotfiles`,
+  `GIT_ZDIFF3_MIN_VERSION`) links `git/merge-zdiff3.gitconfig` to
+  `~/.config/git/merge-zdiff3.gitconfig` only where `git --version` is
+  2.35+; `.gitconfig` includes it after its `[merge]`; an older git drops
+  a link it made. Test: `test/git-conflict-style/test.sh` (a conflict
+  whose sides both add a line at its start: outside the markers with
+  zdiff3; the helper with a stub git; ubuntu:22.04's git 2.34 without the
+  link). verify.sh `check_conflict_style`.
 - gh (`install_gh`, step `gh`, devtools; 2026-12-04): the release archive
   (`GH_VERSION`; static Go binary, also AL2; `macOS_arm64.zip` on macOS),
   its man pages into `$PREFIX/share/man/man1` (`gh.1` and `gh-*.1` of the

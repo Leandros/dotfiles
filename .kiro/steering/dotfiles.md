@@ -70,7 +70,8 @@ and `paths` with the same list; a link
 | `bin/{kb,i3status-kb,pwr,theme,flightmode,touchpad,charge,caffeinate,fan,smb,input-restore,bar,pkill-display,term,xrdp-keys,syncthing-status,screenshot,ws-pick,dropdown,scratchpad,idle-timeout,idle-why}` | `~/bin`, links, Xorg only |
 | `bin/fzf-cache` | `~/bin`, link, always |
 | `bin/delta-pager` | `~/bin`, link, devtools (`install_delta`); git's pager (`git/delta.gitconfig`) |
-| `git/delta.gitconfig` | `~/.config/git/delta.gitconfig`, link, devtools (`install_delta`); `.gitconfig` includes it (git skips a missing include): `core.pager`, `interactive.diffFilter` (delta-pager), `delta tui`'s Bone 2 keys |
+| `git/delta.gitconfig` | `~/.config/git/delta.gitconfig`, link, devtools (`install_delta`); `.gitconfig` includes it (git skips a missing include): `core.pager`, `interactive.diffFilter` (delta-pager), `[delta]` line numbers, navigate, side-by-side, zebra (moved lines), `delta tui`'s Bone 2 keys |
+| `git/merge-zdiff3.gitconfig` | `~/.config/git/merge-zdiff3.gitconfig`, link, always where git is 2.35+ (`link_merge_zdiff3`); `.gitconfig` includes it after its `[merge]` (diff3) |
 | `.lesskey` | `~/.lesskey`, link, always (`install_lesskey` in `link_dotfiles`); less < 582 also gets `~/.less` compiled by `lesskey` |
 | `.clang-format`, `.uncrustify.cfg` | `$HOME`, links, always (`link_dotfiles`): the C-family formatters' defaults (`nvim.md`). `.uncrustify/` (`cxx.cfg`, `c.cfg`, `linux.cfg`, `csharp.cfg`) is not linked |
 | `.gdbinit`, `.gdbinit.local`, `.gdb.py`, `.lldbinit` | `$HOME`, links, devtools (`install_debuggers`); `.gdbinit` sources the other two gdb files |

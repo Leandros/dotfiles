@@ -128,6 +128,7 @@
     keepTemporaries = false
 [merge]
     tool = diffviewnvim
+    # zdiff3 where git has it (2.35+): git/merge-zdiff3.gitconfig.
     conflictstyle = diff3
 [difftool]
     prompt = false
@@ -165,3 +166,6 @@
     # delta as git's pager and delta tui's keys, where bootstrap installed
     # delta (devtools); git skips a missing include.
     path = ~/.config/git/delta.gitconfig
+    # zdiff3 conflicts where git has them (2.35+); linked by bootstrap only
+    # there.
+    path = ~/.config/git/merge-zdiff3.gitconfig

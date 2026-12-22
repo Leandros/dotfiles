@@ -516,6 +516,21 @@ else
     check_no_devtools
 fi
 
+# zdiff3 conflicts where git has them (2.35+, through the include
+# bootstrap links), else diff3 (.gitconfig), which older git accepts.
+check_conflict_style() {
+    local version want=diff3
+    version="$(git --version | awk '{print $3}')"
+    if [[ "$(printf '%s\n%s\n' "$version" "$GIT_ZDIFF3_MIN_VERSION" | sort -V | head -n 1)" == "$GIT_ZDIFF3_MIN_VERSION" ]]; then
+        want=zdiff3
+        check_link "$HOME/.config/git/merge-zdiff3.gitconfig" "$D/git/merge-zdiff3.gitconfig"
+    else
+        check_absent "zdiff3 (git $version)" "$HOME/.config/git/merge-zdiff3.gitconfig"
+    fi
+    check_version "git $version merge.conflictStyle" "$want" user_git config --get merge.conflictStyle
+}
+check_conflict_style
+
 # Screen locker PAM: password before fingerprint (pam-conf/).
 check_lock_pam() {
     local name="$1"

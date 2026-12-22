@@ -6,6 +6,10 @@
 #   (interactive.diffFilter, --color-only). Colors from tmux's @color-mode,
 #   else ~/bin/theme, else LC_COLOR_SCHEME, else dark (Solarized syntax
 #   theme of that mode). difftastic stays as `git df`.
+# - delta's settings (git/delta.gitconfig): line numbers, navigate (file
+#   labels start with Δ), `side-by-side = hunk,140` (a hunk that removes
+#   and adds lines side by side from 140 columns; a one-sided hunk in one
+#   column), moved lines (git's colorMoved) on a background of the mode.
 # - lazygit (AppData/Roaming/lazygit/config.yml): delta first; `|` cycles to
 #   "delta side-by-side", then git's own diff, then back.
 # - `delta tui` with git/delta.gitconfig's Bone 2 keys: no refused key,
@@ -64,8 +68,8 @@ ln -s "$ROOT/bin/delta-pager" "$HOME_DIR/bin/delta-pager"
 # nothing.
 ln -s "$ROOT/git/difftastic.gitconfig" "$HOME_DIR/.config/git/difftastic.gitconfig"
 
-# git_run DIR ENV... -- GIT-ARGS: `git GIT-ARGS` in DIR, in a pty; stdin
-# goes to git.
+# git_run DIR ENV... -- GIT-ARGS: `git GIT-ARGS` in DIR, in a pty of
+# COLS columns (default 100); stdin goes to git.
 git_run() {
     local dir="$1"
     shift
@@ -74,7 +78,7 @@ git_run() {
     shift
     (cd "$dir" && env -u TMUX -u LC_COLOR_SCHEME -u GIT_CONFIG_GLOBAL HOME="$HOME_DIR" \
         DELTA_PAGER=cat PAGER=cat TERM=xterm-256color SHELL=/bin/sh "${envs[@]+"${envs[@]}"}" \
-        timeout 30 script -qec "git $*" /dev/null 2>&1 | tr -d '\r') || true
+        timeout 30 script -qec "stty cols ${COLS:-100} rows 40; git $*" /dev/null 2>&1 | tr -d '\r') || true
 }
 # Without colors: syntax highlighting puts escape codes between words.
 plain() { sed 's/\x1b\[[0-9;]*m//g'; }
@@ -95,6 +99,60 @@ if [[ "$(plain <<<"$out")" == *"+fn main() { let x = 1; }"*"Stage this hunk"* &&
     ok "git add -p: hunk colored by delta, lines kept"
 else
     fail "git add -p: $(printf '%q' "${out:0:400}")"
+fi
+
+out="$(git_run "$REPO" -- diff </dev/null)"
+if [[ "$(plain <<<"$out")" == *"Δ src/a.rs"* ]]; then ok "git diff: navigate (Δ file label)"; else fail "git diff: no Δ file label"; fi
+
+# side-by-side = hunk,140: old and new on one row from 140 columns.
+row() { plain <<<"$1" | grep -F 'let x = 1' | head -n 1; }
+out="$(COLS=160 git_run "$REPO" -- diff </dev/null)"
+if [[ "$(row "$out")" == *"fn main() {}"*"let x = 1"* ]]; then
+    ok "git diff, 160 columns: side by side"
+else
+    fail "git diff, 160 columns: $(printf '%q' "$(row "$out")")"
+fi
+out="$(COLS=100 git_run "$REPO" -- diff </dev/null)"
+if [[ "$(row "$out")" == *"⋮"*"let x = 1"* && "$(row "$out")" != *"fn main() {}"* ]]; then
+    ok "git diff, 100 columns: one column with line numbers"
+else
+    fail "git diff, 100 columns: $(printf '%q' "$(row "$out")")"
+fi
+
+# A hunk that only adds lines: one column also at 160.
+readonly ADD_REPO="$TMP/add"
+git -C "$TMP" init -q add
+printf 'one\n' > "$ADD_REPO/f.txt"
+git -C "$ADD_REPO" add f.txt
+git -C "$ADD_REPO" -c user.name=t -c user.email=t@t commit -qm one
+printf 'one\nadded line\n' > "$ADD_REPO/f.txt"
+out="$(COLS=160 git_run "$ADD_REPO" -- diff </dev/null)"
+line="$(plain <<<"$out" | grep -F 'added line' | head -n 1)"
+if [[ "$line" == *"⋮"*"added line"* && "$line" != *"│"*"│"* ]]; then
+    ok "git diff, 160 columns: a hunk that only adds in one column"
+else
+    fail "git diff, 160 columns, add only: $(printf '%q' "$line")"
+fi
+
+# Moved lines (git's colorMoved): background of the mode, from delta's
+# zebra-dark and zebra-light themes.
+readonly MOVE_REPO="$TMP/move"
+git -C "$TMP" init -q move
+printf 'fn alpha() {\n    first_long_call(argument_one);\n}\n\nfn beta() {\n    other_function_call(value);\n}\n' > "$MOVE_REPO/m.rs"
+git -C "$MOVE_REPO" add m.rs
+git -C "$MOVE_REPO" -c user.name=t -c user.email=t@t commit -qm one
+printf 'fn beta() {\n    other_function_call(value);\n}\n\nfn alpha() {\n    first_long_call(argument_one);\n}\n' > "$MOVE_REPO/m.rs"
+out="$(git_run "$MOVE_REPO" -- diff </dev/null)"
+if [[ "$out" == *"48;2;51;15;41"* || "$out" == *"48;2;13;53;49"* ]]; then
+    ok "git diff: moved lines on the dark moved background"
+else
+    fail "git diff: no dark moved background"
+fi
+out="$(git_run "$MOVE_REPO" LC_COLOR_SCHEME=light -- diff </dev/null)"
+if [[ "$out" == *"48;2;254;236;247"* || "$out" == *"48;2;216;253;246"* ]]; then
+    ok "git diff, light: moved lines on the light moved background"
+else
+    fail "git diff, light: no light moved background"
 fi
 
 if command -v difft >/dev/null; then

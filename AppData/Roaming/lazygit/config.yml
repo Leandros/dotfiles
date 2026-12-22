@@ -35,12 +35,13 @@ customCommands:
 git:
   # `|` cycles the diff view through these; the first is the default: delta,
   # delta side by side, git's own diff. {{colorScheme}} is lazygit's answer
-  # from the terminal: dark or light.
+  # from the terminal: dark or light. Line numbers, navigate, `side-by-side =
+  # hunk,140` and the zebra (moved lines) features: git/delta.gitconfig.
   diffRenderers:
     - name: delta
-      command: delta --{{colorScheme}} --syntax-theme='Solarized ({{colorScheme}})' --paging=never --line-numbers
+      command: delta --{{colorScheme}} --syntax-theme='Solarized ({{colorScheme}})' --features=zebra-{{colorScheme}} --paging=never
     - name: delta side-by-side
-      command: delta --{{colorScheme}} --syntax-theme='Solarized ({{colorScheme}})' --paging=never --side-by-side --width={{width}}
+      command: delta --{{colorScheme}} --syntax-theme='Solarized ({{colorScheme}})' --features=zebra-{{colorScheme}} --paging=never --side-by-side --width={{width}}
     - type: rawGit
       name: git
   # A conflicted file without conflict markers counts as resolved, and
