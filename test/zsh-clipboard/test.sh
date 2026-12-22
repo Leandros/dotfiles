@@ -3,8 +3,9 @@
 # The clipboard on Linux: bin/pbcopy and bin/pbpaste (~/bin), and .zshrc's
 # _clip_paste (vi mode's p). The Wayland clipboard in a Wayland session,
 # even with DISPLAY set (xwayland-satellite's X clipboard does not hold what
-# Wayland programs copy), else X, else tmux; an empty clipboard falls back
-# to the primary selection. pbcopy also works from `zsh -c` without
+# Wayland programs copy), else X, else tmux; over ssh outside tmux pbcopy
+# sends OSC 52 to the terminal. An empty clipboard falls back to the
+# primary selection. pbcopy also works from `zsh -c` without
 # .zshrc, as fzf's CTRL-Y runs it. Stubs for wl-copy, wl-paste, xclip, tmux.
 #
 # Usage: test/zsh-clipboard/test.sh
@@ -69,7 +70,7 @@ run() {
     local envs=()
     while [[ "$1" != -- ]]; do envs+=("$1"); shift; done
     shift
-    env -u WAYLAND_DISPLAY -u DISPLAY PATH="$TMP/bin:$ROOT/bin:/usr/bin:/bin" "${envs[@]+"${envs[@]}"}" \
+    env -u WAYLAND_DISPLAY -u DISPLAY -u TMUX -u SSH_TTY PATH="$TMP/bin:$ROOT/bin:/usr/bin:/bin" "${envs[@]+"${envs[@]}"}" \
         zsh -f -c "source $TMP/funcs.zsh; $1"
 }
 
@@ -96,6 +97,21 @@ reset; put wl-primary WP
 expect "wayland: pbpaste --primary" WP "$(run WAYLAND_DISPLAY=wayland-1 -- 'pbpaste --primary')"
 reset; run -- 'print -rn -- tcopied | pbcopy'
 expect "no display: pbcopy writes tmux's buffer" tcopied "$(cat "$S/tmux" 2>/dev/null)"
+reset; run TMUX=/tmp/t,1,0 SSH_TTY=/dev/pts/9 -- 'print -rn -- scopied | pbcopy'
+expect "ssh in tmux: pbcopy writes tmux's buffer" scopied "$(cat "$S/tmux" 2>/dev/null)"
+
+# ssh without tmux: OSC 52 to the terminal at the other end (in a pseudo
+# terminal: pbcopy writes to /dev/tty), not tmux's buffer.
+reset
+osc="$(run SSH_TTY=/dev/pts/9 SHELL=/bin/bash -- \
+    "script -qec \"printf %s 'osc copied' | pbcopy\" /dev/null" | tr -d '\r')"
+want="$(printf '\e]52;c;%s\a' "$(printf %s 'osc copied' | base64 -w 0)")"
+if [[ "$osc" == *"$want"* ]]; then
+    ok "ssh without tmux: pbcopy sends OSC 52 to the terminal"
+else
+    fail "ssh without tmux: no OSC 52 in $(printf '%q' "$osc")"
+fi
+expect "ssh without tmux: tmux's buffer untouched" "" "$(cat "$S/tmux" 2>/dev/null)"
 
 # fzf's CTRL-Y (.zshrc FZF_CTRL_R_OPTS) runs its command with `$SHELL -c`,
 # which reads no .zshrc: pbcopy must be a program on PATH.

@@ -1,7 +1,7 @@
 ---
 inclusion: fileMatch
-fileMatchPattern: [".zshrc", ".lesskey", "bin/fzf-cache", "bin/pbcopy", "bin/pbpaste", "test/fzf-cache/**", "test/zsh-clipboard/**", "test/lesskey/**", "test/zsh-flash/**", "test/zsh-paste/**", "test/zsh-dbus/**"]
-paths: [".zshrc", ".lesskey", "bin/fzf-cache", "bin/pbcopy", "bin/pbpaste", "test/fzf-cache/**", "test/zsh-clipboard/**", "test/lesskey/**", "test/zsh-flash/**", "test/zsh-paste/**", "test/zsh-dbus/**"]
+fileMatchPattern: [".zshrc", ".lesskey", "bin/fzf-cache", "bin/pbcopy", "bin/pbpaste", "test/fzf-cache/**", "test/zsh-clipboard/**", "test/lesskey/**", "test/zsh-flash/**", "test/zsh-paste/**", "test/zsh-dbus/**", "AppData/Roaming/lazygit/**", "test/lazygit-clipboard/**"]
+paths: [".zshrc", ".lesskey", "bin/fzf-cache", "bin/pbcopy", "bin/pbpaste", "test/fzf-cache/**", "test/zsh-clipboard/**", "test/lesskey/**", "test/zsh-flash/**", "test/zsh-paste/**", "test/zsh-dbus/**", "AppData/Roaming/lazygit/**", "test/lazygit-clipboard/**"]
 ---
 
 # Shell
@@ -26,8 +26,23 @@ Topic file of the dotfiles steering; `dotfiles.md` has the workflow, bootstrap a
   else tmux's buffer; `.zshrc` keeps `_clip_paste` (p). Under sway `DISPLAY` is
   xwayland-satellite's, whose X clipboard did not hold what Wayland
   programs copied: xclip printed nothing and succeeded, so `p` pasted
-  nothing. An empty clipboard falls back to the primary selection, then
-  zsh's CUTBUFFER. Test: `test/zsh-clipboard/test.sh` (stubs). `~/.zshrc`
+  nothing. In tmux pbcopy writes tmux's buffer (`load-buffer -w`: tmux
+  passes it on); over ssh outside tmux (`SSH_TTY`, 2026-12-21) it sends
+  OSC 52 to `/dev/tty`, so the terminal at the other end gets it (before:
+  `tmux load-buffer` without a server failed); else tmux's buffer
+  (console). An empty clipboard falls back to the primary selection, then
+  zsh's CUTBUFFER. Test: `test/zsh-clipboard/test.sh` (stubs; the OSC 52
+  case in a pty from `script`).
+- lazygit copy (2026-12-21): its clipboard library (atotto) needs xclip,
+  xsel or wl-copy and failed over ssh ("No clipboard utilities
+  available"). The config (`AppData/Roaming/lazygit/config.yml`, linked
+  on Linux and macOS with devtools) sets `os.copyToClipboardCmd: printf
+  '%s' {{text}} | pbcopy`: macOS's pbcopy, or `bin/pbcopy`. lazygit
+  replaces `{{text}}` with the text in double quotes, `\ " $` and
+  backtick escaped, and runs it with `bash -c`. Test:
+  `test/lazygit-clipboard/test.sh` (lazygit in a private tmux server's
+  pane, commit message with quotes, `$`, backtick and a body; with and
+  without TMUX in the pane). `~/.zshrc`
   is a rendered copy: changes need bootstrap (`write_zshrc`).
 - less keys: `.lesskey` (source format; Bone 2: `b`/`s` scroll left/right,
   `n`/`r` a line, `(`/`)` a page, `?`/`-` next/previous match), linked on

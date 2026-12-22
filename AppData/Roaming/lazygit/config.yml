@@ -37,3 +37,9 @@ git:
   # binary files have none: lazygit staged a conflicted one at once, with
   # the new base's version, so the replayed commit's change was dropped.
   autoStageResolvedConflicts: false
+os:
+  # lazygit's own clipboard library needs xclip, xsel or wl-copy: over ssh
+  # it failed ("No clipboard utilities available"). pbcopy is macOS's, or
+  # the repo's bin/pbcopy on Linux (Wayland, X, tmux, or OSC 52 over ssh).
+  # lazygit quotes {{text}} for the shell.
+  copyToClipboardCmd: printf '%s' {{text}} | pbcopy
