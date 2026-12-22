@@ -69,8 +69,8 @@ and `paths` with the same list; a link
 | `.wezterm.lua`, `.xinitrc`, `.xprofile`, `.xsession`, `.Xmodmap`, `.config/{i3,i3status,xremap,picom,eww}`, `.config/autorandr/postswitch` (the file only: profiles are per machine), `.config/systemd/user/i3-session.target` | `$HOME`, links, Xorg only |
 | `bin/{kb,i3status-kb,pwr,theme,flightmode,touchpad,charge,caffeinate,fan,smb,input-restore,bar,pkill-display,term,xrdp-keys,syncthing-status,screenshot,ws-pick,dropdown,scratchpad,idle-timeout,idle-why}` | `~/bin`, links, Xorg only |
 | `bin/fzf-cache` | `~/bin`, link, always |
-| `bin/git-delta` | `~/bin`, link, devtools (`install_delta`); `git delta <command>` |
-| `git/difftastic.gitconfig` | `~/.config/git/difftastic.gitconfig`, link, devtools (`install_difftastic`); `.gitconfig` includes it (git skips a missing include), so `diff.external = difft` only where difft is installed |
+| `bin/delta-pager` | `~/bin`, link, devtools (`install_delta`); git's pager (`git/delta.gitconfig`) |
+| `git/delta.gitconfig` | `~/.config/git/delta.gitconfig`, link, devtools (`install_delta`); `.gitconfig` includes it (git skips a missing include): `core.pager`, `interactive.diffFilter` (delta-pager), `delta tui`'s Bone 2 keys |
 | `.lesskey` | `~/.lesskey`, link, always (`install_lesskey` in `link_dotfiles`); less < 582 also gets `~/.less` compiled by `lesskey` |
 | `.clang-format`, `.uncrustify.cfg` | `$HOME`, links, always (`link_dotfiles`): the C-family formatters' defaults (`nvim.md`). `.uncrustify/` (`cxx.cfg`, `c.cfg`, `linux.cfg`, `csharp.cfg`) is not linked |
 | `.gdbinit`, `.gdbinit.local`, `.gdb.py`, `.lldbinit` | `$HOME`, links, devtools (`install_debuggers`); `.gdbinit` sources the other two gdb files |

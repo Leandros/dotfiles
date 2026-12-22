@@ -1,0 +1,81 @@
+# Included from ~/.gitconfig; bootstrap.sh links it with the devtools
+# category, which installs delta and links ~/bin/delta-pager. Without it git
+# keeps its own pager.
+#
+# delta shows git's diffs: `git diff`, `show`, `log -p` page through it, and
+# `git add -p` colors its hunks with it (--color-only keeps the lines, as git
+# requires). difftastic stays as `git df`.
+[core]
+    pager = ~/bin/delta-pager
+[interactive]
+    diffFilter = ~/bin/delta-pager --color-only
+
+# Settings for `delta tui` (or delta alone in a repository).
+#
+# Bone 2 keys, as in nvim: n/r line down/up, B/S fold/unfold, ( and ) half
+# page, N/R scroll, ? and - next and previous match. Each `bind` gives one
+# key; an action's binds replace its default keys. The actions whose keys
+# these took moved: help h only, rebase a, pull requests A, apply t,
+# cherry-pick C, blame W, narrower context and smaller image _, side-by-side
+# |, reword w.
+[delta]
+    bind = root.move_down_line n
+    bind = root.move_down_line down
+    bind = root.move_up_line r
+    bind = root.move_up_line up
+    bind = root.fold_or_back B
+    bind = root.fold_or_back left
+    bind = root.show_or_unfold S
+    bind = root.show_or_unfold right
+    bind = root.move_down ctrl+n
+    bind = root.move_down ctrl+down
+    bind = root.move_up ctrl+r
+    bind = root.move_up ctrl+up
+    bind = root.move_next_section alt+n
+    bind = root.move_next_section alt+down
+    bind = root.move_prev_section alt+r
+    bind = root.move_prev_section alt+up
+    bind = root.move_parent_section alt+b
+    bind = root.move_parent_section alt+left
+    bind = root.half_page_down (
+    bind = root.half_page_up )
+    bind = root.scroll_view_down N
+    bind = root.scroll_view_up R
+    bind = root.search_next ?
+    bind = root.search_previous -
+    bind = root.help_menu h
+    bind = root.image_smaller _
+    bind = root.narrower_diff_context _
+    bind = root.rebase_menu a
+    bind = root.pr_menu A
+    bind = root.apply t
+    bind = root.cherry_pick_menu C
+    bind = root.blame W
+    feature-key = side-by-side |
+
+    bind = commit_picker.move_down n
+    bind = commit_picker.move_down down
+    bind = commit_picker.move_up r
+    bind = commit_picker.move_up up
+    bind = commit_picker.move_next_section alt+n
+    bind = commit_picker.move_next_section alt+down
+    bind = commit_picker.move_prev_section alt+r
+    bind = commit_picker.move_prev_section alt+up
+    bind = commit_picker.half_page_down (
+    bind = commit_picker.half_page_up )
+    bind = commit_picker.scroll_view_down N
+    bind = commit_picker.scroll_view_up R
+
+    bind = rebase_todo.move_down n
+    bind = rebase_todo.move_down down
+    bind = rebase_todo.move_up r
+    bind = rebase_todo.move_up up
+    bind = rebase_todo.rebase_todo_move_down alt+n
+    bind = rebase_todo.rebase_todo_move_down alt+down
+    bind = rebase_todo.rebase_todo_move_up alt+r
+    bind = rebase_todo.rebase_todo_move_up alt+up
+    bind = rebase_todo.half_page_down (
+    bind = rebase_todo.half_page_up )
+    bind = rebase_todo.scroll_view_down N
+    bind = rebase_todo.scroll_view_up R
+    bind = rebase_todo.rebase_todo_reword w

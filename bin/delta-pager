@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+#
+# delta-pager - git's pager (core.pager) and `git add -p`'s filter
+# (interactive.diffFilter, with --color-only), set in git/delta.gitconfig:
+# delta in the light or dark Solarized colors of the session.
+#
+# delta has no setting that picks a syntax theme per light or dark mode, so
+# this picks both: tmux's @color-mode in tmux (it follows the desktop and
+# LC_COLOR_SCHEME), else ~/bin/theme, else LC_COLOR_SCHEME, else dark.
+#
+# Usage: delta-pager [delta options]
+# Test: test/delta/test.sh.
+#
+set -euo pipefail
+
+scheme() {
+    local mode=""
+    if [[ -n "${TMUX:-}" ]]; then
+        mode="$(tmux show-options -gqv @color-mode 2>/dev/null || true)"
+    elif [[ -x "$HOME/bin/theme" ]]; then
+        mode="$("$HOME/bin/theme" show 2>/dev/null || true)"
+    fi
+    [[ -n "$mode" ]] || mode="${LC_COLOR_SCHEME:-}"
+    if [[ "$mode" == light ]]; then
+        echo light
+        return
+    fi
+
+    echo dark
+}
+
+main() {
+    local mode
+    mode="$(scheme)"
+    exec delta "--$mode" --syntax-theme="Solarized ($mode)" --line-numbers --navigate "$@"
+}
+
+main "$@"

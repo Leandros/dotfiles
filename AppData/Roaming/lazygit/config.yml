@@ -33,16 +33,16 @@ customCommands:
       GIT_COMMITTER_DATE="$(git log -1 --format=%ad --date=raw)"
       git commit --amend --no-edit --no-verify
 git:
-  # `|` cycles the diff view through these; the first is the default. git's
-  # own diff (as without renderers), then delta to try it. {{colorScheme}}
-  # is lazygit's answer from the terminal: dark or light.
+  # `|` cycles the diff view through these; the first is the default: delta,
+  # delta side by side, git's own diff. {{colorScheme}} is lazygit's answer
+  # from the terminal: dark or light.
   diffRenderers:
-    - type: rawGit
-      name: git
     - name: delta
       command: delta --{{colorScheme}} --syntax-theme='Solarized ({{colorScheme}})' --paging=never --line-numbers
     - name: delta side-by-side
       command: delta --{{colorScheme}} --syntax-theme='Solarized ({{colorScheme}})' --paging=never --side-by-side --width={{width}}
+    - type: rawGit
+      name: git
   # A conflicted file without conflict markers counts as resolved, and
   # binary files have none: lazygit staged a conflicted one at once, with
   # the new base's version, so the replayed commit's change was dropped.

@@ -1,20 +1,23 @@
 #!/usr/bin/env bash
 #
-# delta, for evaluation next to difftastic (devtools):
-# - `git delta <command>` (bin/git-delta) runs one git command with delta
-#   as pager: diff gets --no-ext-diff, else difftastic's diff.external
-#   would replace git's diff; colors from tmux's @color-mode, else
-#   ~/bin/theme, else LC_COLOR_SCHEME, else dark (Solarized syntax theme of
-#   that mode). Paths are relative to the caller's directory.
-# - lazygit (AppData/Roaming/lazygit/config.yml): the diff view stays git's
-#   own; `|` cycles to "delta", then "delta side-by-side", then back.
+# delta is git's diff view (devtools), in place of difftastic:
+# - git: `git diff`, `git show`, `git log -p` page through bin/delta-pager
+#   (core.pager in git/delta.gitconfig), `git add -p` colors hunks with it
+#   (interactive.diffFilter, --color-only). Colors from tmux's @color-mode,
+#   else ~/bin/theme, else LC_COLOR_SCHEME, else dark (Solarized syntax
+#   theme of that mode). difftastic stays as `git df`.
+# - lazygit (AppData/Roaming/lazygit/config.yml): delta first; `|` cycles to
+#   "delta side-by-side", then git's own diff, then back.
+# - `delta tui` with git/delta.gitconfig's Bone 2 keys: no refused key,
+#   the moved actions on their new keys in its help, and n, r, S, B act.
 #
-# git's pager and delta need a terminal: the alias runs in `script`'s pty,
-# lazygit in a private tmux server. DELTA_PAGER=cat: delta's less would wait.
-# delta's line numbers have `⋮` between old and new number; lazygit draws
-# its panel borders with `│`, never `⋮`.
+# git's pager needs a terminal: git runs in `script`'s pty, lazygit and
+# delta tui in a private tmux server. DELTA_PAGER=cat: delta's less would
+# wait, as git's fallback less (PAGER=cat). delta's line numbers have `⋮` between old and new number; lazygit
+# draws its panel borders with `│`, never `⋮`.
 #
-# Needs delta, git and script; lazygit and tmux for the lazygit part.
+# Needs delta, git and script; tmux for delta tui, lazygit too for the lazygit
+# part.
 #
 # Usage: test/delta/test.sh
 #
@@ -49,44 +52,58 @@ git -C "$REPO" add src/a.rs
 git -C "$REPO" -c user.name=t -c user.email=t@t commit -qm one
 printf 'fn main() { let x = 1; }\n' > "$REPO/src/a.rs"
 
-# difftastic's diff.external where difft exists: git-delta must get past it.
-: > "$TMP/gitconfig"
-if command -v difft >/dev/null; then
-    printf '[include]\n    path = %s\n' "$ROOT/git/difftastic.gitconfig" > "$TMP/gitconfig"
-fi
+# A home as bootstrap leaves it with devtools: the repo's .gitconfig and,
+# as links, delta.gitconfig (its include) and ~/bin/delta-pager. delta tui
+# reads ~/.gitconfig, not GIT_CONFIG_GLOBAL.
+readonly HOME_DIR="$TMP/home"
+mkdir -p "$HOME_DIR/.config/git" "$HOME_DIR/bin"
+ln -s "$ROOT/.gitconfig" "$HOME_DIR/.gitconfig"
+ln -s "$ROOT/git/delta.gitconfig" "$HOME_DIR/.config/git/delta.gitconfig"
+ln -s "$ROOT/bin/delta-pager" "$HOME_DIR/bin/delta-pager"
+# Machines bootstrapped before keep this link; without the file it points at
+# nothing.
+ln -s "$ROOT/git/difftastic.gitconfig" "$HOME_DIR/.config/git/difftastic.gitconfig"
 
-# alias DIR ENV... -- GIT-ARGS: `git delta GIT-ARGS` in DIR, in a pty.
-alias_run() {
+# git_run DIR ENV... -- GIT-ARGS: `git GIT-ARGS` in DIR, in a pty; stdin
+# goes to git.
+git_run() {
     local dir="$1"
     shift
     local envs=()
     while [[ "$1" != -- ]]; do envs+=("$1"); shift; done
     shift
-    (cd "$dir" && env -u TMUX -u LC_COLOR_SCHEME HOME="$TMP/home" GIT_CONFIG_GLOBAL="$TMP/gitconfig" PATH="$ROOT/bin:$PATH" \
-        DELTA_PAGER=cat TERM=xterm-256color SHELL=/bin/sh "${envs[@]+"${envs[@]}"}" \
-        script -qec "git delta $*" /dev/null 2>&1 | tr -d '\r') || true
+    (cd "$dir" && env -u TMUX -u LC_COLOR_SCHEME -u GIT_CONFIG_GLOBAL HOME="$HOME_DIR" \
+        DELTA_PAGER=cat PAGER=cat TERM=xterm-256color SHELL=/bin/sh "${envs[@]+"${envs[@]}"}" \
+        timeout 30 script -qec "git $*" /dev/null 2>&1 | tr -d '\r') || true
 }
-mkdir -p "$TMP/home"
 # Without colors: syntax highlighting puts escape codes between words.
 plain() { sed 's/\x1b\[[0-9;]*m//g'; }
 
-out="$(alias_run "$REPO" -- diff)"
-if [[ "$(plain <<<"$out")" == *"⋮"*"let x = 1"* ]]; then ok "git delta diff: delta with line numbers"; else fail "git delta diff: $(printf '%q' "${out:0:300}")"; fi
-if [[ "$out" != *"a.rs --- "* ]]; then ok "git delta diff: not difftastic"; else fail "git delta diff: difftastic's output"; fi
-if [[ "$out" == *"$DARK_TEXT"* ]]; then ok "git delta diff: dark without a setting"; else fail "git delta diff: no Solarized dark text color"; fi
+out="$(git_run "$REPO" -- diff </dev/null)"
+if [[ "$(plain <<<"$out")" == *"⋮"*"let x = 1"* ]]; then ok "git diff: delta with line numbers"; else fail "git diff: $(printf '%q' "${out:0:300}")"; fi
+if [[ "$(plain <<<"$out")" != *"a.rs --- "* ]]; then ok "git diff: not difftastic"; else fail "git diff: difftastic's output"; fi
+if [[ "$out" == *"$DARK_TEXT"* ]]; then ok "git diff: dark without a setting"; else fail "git diff: no Solarized dark text color"; fi
 
-out="$(alias_run "$REPO" LC_COLOR_SCHEME=light -- diff)"
-if [[ "$out" == *"$LIGHT_TEXT"* ]]; then ok "git delta diff: LC_COLOR_SCHEME=light"; else fail "git delta diff: no Solarized light text color"; fi
+out="$(git_run "$REPO" LC_COLOR_SCHEME=light -- diff </dev/null)"
+if [[ "$out" == *"$LIGHT_TEXT"* ]]; then ok "git diff: LC_COLOR_SCHEME=light"; else fail "git diff: no Solarized light text color"; fi
 
-out="$(alias_run "$REPO/src" -- diff a.rs)"
-if [[ "$(plain <<<"$out")" == *"let x = 1"* ]]; then ok "git delta diff: a path relative to the caller's directory"; else fail "git delta diff a.rs in src/: $(printf '%q' "${out:0:300}")"; fi
+out="$(git_run "$REPO" -- show </dev/null)"
+if [[ "$(plain <<<"$out")" == *"⋮"*"fn main() {}"* ]]; then ok "git show: delta"; else fail "git show: $(printf '%q' "${out:0:300}")"; fi
 
-out="$(alias_run "$REPO" -- show)"
-if [[ "$(plain <<<"$out")" == *"⋮"*"fn main() {}"* ]]; then ok "git delta show: delta"; else fail "git delta show: $(printf '%q' "${out:0:300}")"; fi
+out="$(printf 'q\n' | git_run "$REPO" -- add -p)"
+if [[ "$(plain <<<"$out")" == *"+fn main() { let x = 1; }"*"Stage this hunk"* && "$out" == *"$DARK_TEXT"* ]]; then
+    ok "git add -p: hunk colored by delta, lines kept"
+else
+    fail "git add -p: $(printf '%q' "${out:0:400}")"
+fi
 
-# --- lazygit ---------------------------------------------------------------
-if ! command -v lazygit >/dev/null || ! command -v tmux >/dev/null; then
-    ok "skip lazygit part: no lazygit or tmux"
+if command -v difft >/dev/null; then
+    out="$(git_run "$REPO" -- df </dev/null)"
+    if [[ "$(plain <<<"$out")" == *"a.rs --- "* ]]; then ok "git df: difftastic"; else fail "git df: $(printf '%q' "${out:0:300}")"; fi
+fi
+
+if ! command -v tmux >/dev/null; then
+    ok "skip delta tui and lazygit: no tmux"
     exit "$FAILED"
 fi
 
@@ -99,13 +116,80 @@ wait_pane() {
     done
     return 1
 }
+
+# --- delta tui ---------------------------------------------------------------
+printf 'one\n' > "$REPO/b.txt"
+git -C "$REPO" add b.txt
+git -C "$REPO" -c user.name=t -c user.email=t@t commit -qm two
+printf 'changed\n' > "$REPO/b.txt"
+t -f /dev/null new-session -d -x 120 -y 60 -c "$REPO" \
+    "env -u GIT_CONFIG_GLOBAL HOME='$HOME_DIR' PATH='$PATH' delta tui; sleep 600"
+if wait_pane "Unstaged changes"; then
+    sleep 1
+    # The line with the cursor's bar.
+    selected() { t capture-pane -p | grep '▌' | head -n 1; }
+    if t capture-pane -p | grep -qi "fix these key bindings"; then
+        fail "delta tui: refused key bindings: $(t capture-pane -p | grep -v '^ *$' | head -n 5)"
+    else
+        ok "delta tui: no refused key binding"
+    fi
+
+    # Files are listed by name: b.txt, then src/a.rs.
+    first="$(selected)"
+    t send-keys n
+    sleep 0.5
+    second="$(selected)"
+    if [[ "$first" == *"b.txt"* && "$second" == *"src/a.rs"* ]]; then
+        ok "delta tui n: down a line"
+    else
+        fail "delta tui n: '$first' to '$second'"
+    fi
+    t send-keys r
+    sleep 0.5
+    if [[ "$(selected)" == *"b.txt"* ]]; then ok "delta tui r: up a line"; else fail "delta tui r: $(selected)"; fi
+    t send-keys n S
+    sleep 0.8
+    if t capture-pane -p | grep -q "let x = 1"; then
+        ok "delta tui S: unfolds the file"
+        t send-keys B
+        sleep 0.8
+        if ! t capture-pane -p | grep -q "let x = 1"; then ok "delta tui B: folds it"; else fail "delta tui B: diff still shown"; fi
+    else
+        fail "delta tui S: no diff shown"
+    fi
+
+    t send-keys h
+    sleep 0.8
+    help="$(t capture-pane -p)"
+    missing=""
+    for want in ' a Rebase' ' A Review' ' C Cherry-pick' ' \| side-by-side' ' t +App' ' W +Bla' \
+        ' S +Unf' ' B/left +Back' ' \? +Next match' ' - +Previous match' ' _ +Narrower context' \
+        ' \( +Scroll half page down' ' \) +Scroll half page up' ' N +Scroll view down' ' R +Scroll view up'; do
+        grep -qE -- "$want" <<<"$help" || missing+=" '$want'"
+    done
+    if [[ -z "$missing" ]]; then
+        ok "delta tui help: the moved actions on their new keys"
+    else
+        fail "delta tui help: missing$missing"
+    fi
+else
+    fail "delta tui did not start: $(t capture-pane -p | grep -v '^ *$' | head -n 5)"
+fi
+t kill-server 2>/dev/null || true
+
+# --- lazygit ---------------------------------------------------------------
+if ! command -v lazygit >/dev/null; then
+    ok "skip lazygit part: no lazygit"
+    exit "$FAILED"
+fi
+
 # The pane's line that shows the new code.
 new_line() { t capture-pane -p | grep -F 'let x = 1' | head -n 1; }
 
 printf 'disableStartupPopups: true\nupdate:\n  method: never\n' > "$TMP/overlay.yml"
 t -f /dev/null new-session -d -x 200 -y 40 -c "$REPO" \
-    "env -u DISPLAY -u WAYLAND_DISPLAY DBUS_SESSION_BUS_ADDRESS=disabled: HOME='$TMP/home' \
-     GIT_CONFIG_GLOBAL='$TMP/gitconfig' XDG_STATE_HOME='$TMP/state' PATH='$PATH' \
+    "env -u DISPLAY -u WAYLAND_DISPLAY -u GIT_CONFIG_GLOBAL DBUS_SESSION_BUS_ADDRESS=disabled: \
+     HOME='$HOME_DIR' XDG_STATE_HOME='$TMP/state' PATH='$PATH' \
      lazygit --use-config-file '$ROOT/AppData/Roaming/lazygit/config.yml,$TMP/overlay.yml'; sleep 600"
 if ! wait_pane "let x = 1"; then
     fail "lazygit: no diff shown"
@@ -114,8 +198,8 @@ fi
 sleep 1
 
 line="$(new_line)"
-if [[ "$line" == *"+fn main() { let x = 1; }"* && "$line" != *"⋮"* ]]; then
-    ok "lazygit: git's own diff first"
+if [[ "$line" == *"⋮"*"fn main() { let x = 1; }"* && "$line" != *"+fn"* ]]; then
+    ok "lazygit: delta first"
 else
     fail "lazygit: first view: $(printf '%q' "$line")"
 fi
@@ -123,8 +207,8 @@ fi
 t send-keys '|'
 sleep 2
 line="$(new_line)"
-if [[ "$line" == *"⋮"*"fn main() { let x = 1; }"* && "$line" != *"+fn"* ]]; then
-    ok "lazygit |: delta with line numbers"
+if [[ "$line" == *"fn main() {}"*"│"*"let x = 1"* ]]; then
+    ok "lazygit |: delta side-by-side (old and new on one row)"
 else
     fail "lazygit |: $(printf '%q' "$line")"
 fi
@@ -132,8 +216,8 @@ fi
 t send-keys '|'
 sleep 2
 line="$(new_line)"
-if [[ "$line" == *"fn main() {}"*"│"*"let x = 1"* ]]; then
-    ok "lazygit | |: delta side-by-side (old and new on one row)"
+if [[ "$line" == *"+fn main() { let x = 1; }"* && "$line" != *"⋮"* ]]; then
+    ok "lazygit | |: git's own diff"
 else
     fail "lazygit | |: $(printf '%q' "$line")"
 fi
@@ -141,6 +225,6 @@ fi
 t send-keys '|'
 sleep 2
 line="$(new_line)"
-if [[ "$line" == *"+fn main() { let x = 1; }"* ]]; then ok "lazygit | | |: back to git's diff"; else fail "lazygit | | |: $(printf '%q' "$line")"; fi
+if [[ "$line" == *"⋮"*"let x = 1"* ]]; then ok "lazygit | | |: back to delta"; else fail "lazygit | | |: $(printf '%q' "$line")"; fi
 
 exit "$FAILED"

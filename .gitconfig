@@ -17,7 +17,7 @@
     st = status -sb
     co = checkout
     cod = checkout --detach
-    # difftastic, also where the include does not set diff.external.
+    # difftastic (`git diff` is delta, git/delta.gitconfig).
     df = -c diff.external=difft diff
     dc = diff --cached
     cp = cherry-pick
@@ -162,6 +162,6 @@
 [commit]
 	template = ~/.committemplate.txt
 [include]
-    # difftastic for `git diff` where bootstrap installed it (devtools); git
-    # skips a missing include.
-    path = ~/.config/git/difftastic.gitconfig
+    # delta as git's pager and delta tui's keys, where bootstrap installed
+    # delta (devtools); git skips a missing include.
+    path = ~/.config/git/delta.gitconfig

@@ -128,39 +128,61 @@ Topic file of the dotfiles steering; `dotfiles.md` has the workflow, bootstrap a
 - difftastic (`install_difftastic`, step `difftastic`, devtools;
   2026-12-07): the release's `difft` (`DIFFTASTIC_VERSION`; x86_64 static
   musl, aarch64 glibc 2.18 build, macOS aarch64-apple-darwin; no man page or
-  completion upstream). `git diff` uses it through the include (`diff.external`):
-  `git log -p`/`git show` only with `--ext-diff`, a patch for `git apply`
-  needs `git diff --no-ext-diff`. `git df` (alias `-c diff.external=difft
-  diff`) is difftastic even without the include; `git difftool` stays
-  `diff.tool` (p4merge). lazygit has no difft renderer (the user's choice, 2026-12-07: difftastic
-  sizes its columns to the content, so the split moved from file to file;
-  lazygit gives it the pane's width through a pty, `COLUMNS`). Without
-  `git.diffRenderers`, and with its `rawGit` entry (first since
-  2026-12-22, see delta), lazygit shows git's diff with the global
-  `diff.external` set (checked in tmux). lazygit's
-  `git.autoStageResolvedConflicts: false` (2026-12-08): it staged a binary
-  conflict at once (no markers), with the new base's version, so the
-  replayed commit's change was dropped. verify.sh
-  `check_difftastic` (a Rust change: difft's `a.rs --- Rust` header) and
-  no `diff.external` without devtools.
-- delta (`install_delta`, step `delta`, devtools; 2026-12-22, for
-  evaluation next to difftastic, the user's choice): the release's `delta`
-  (`DELTA_VERSION`; x86_64 static musl, aarch64 glibc 2.18 build, macOS
-  aarch64-apple-darwin), zsh completion from `delta --generate-completion
-  zsh`, no man page. Git's settings stay (no `core.pager`, no
-  `interactive.diffFilter`, `diff.external` still difft): `bin/git-delta`
-  (`~/bin`, so `git delta <command>`) runs one command with them set
-  (`git delta diff|show|log -p|add -p`); `diff` gets `--no-ext-diff`, as
-  an empty `-c diff.external=` fails ("cannot run"). Colors: tmux's
-  `@color-mode`, else `~/bin/theme`, else `LC_COLOR_SCHEME`, else dark;
-  `--syntax-theme='Solarized (<mode>)'`, `--line-numbers --navigate`.
-  lazygit: `git.diffRenderers` (0.66; `|` cycles, the first is the
-  default): `rawGit` "git" first (the view as before), then "delta" and
-  "delta side-by-side" (`--{{colorScheme}}`: lazygit asks the terminal;
-  `--width={{width}}`). Test: `test/delta/test.sh` (alias in a `script`
-  pty with `DELTA_PAGER=cat`; lazygit in a private tmux server, `|` three
-  times). delta's line numbers put `⋮` between old and new number;
-  lazygit's borders are `│`.
+  completion upstream). Only `git df` (alias `-c diff.external=difft
+  diff`) since 2026-12-22, when delta became git's diff view (the user's
+  choice); until then `git/difftastic.gitconfig` set `diff.external`
+  (removed; machines keep a link to nothing in `~/.config/git`, which
+  nothing includes). `git difftool` stays `diff.tool` (p4merge). lazygit
+  has no difft renderer (the user's choice, 2026-12-07: difftastic sizes
+  its columns to the content, so the split moved from file to file;
+  lazygit gives it the pane's width through a pty, `COLUMNS`). lazygit's
+  `rawGit` renderer shows git's diff even with a global `diff.external`
+  (checked in tmux). lazygit's `git.autoStageResolvedConflicts: false`
+  (2026-12-08): it staged a binary conflict at once (no markers), with the
+  new base's version, so the replayed commit's change was dropped.
+  verify.sh `check_difftastic` (`git df`: difft's `a.rs --- Rust` header;
+  `git diff` a patch, no `diff.external`).
+- delta (`install_delta`, step `delta`, devtools; added 2026-12-22 for
+  evaluation, the default the same day, the user's choice): the release's
+  `delta` (`DELTA_VERSION`; x86_64 static musl, aarch64 glibc 2.18 build,
+  macOS aarch64-apple-darwin), zsh completion from `delta
+  --generate-completion zsh`, no man page. `git/delta.gitconfig` (linked
+  to `~/.config/git/delta.gitconfig`, included from `.gitconfig`; git skips
+  it where delta is missing): `core.pager = ~/bin/delta-pager`,
+  `interactive.diffFilter = ~/bin/delta-pager --color-only` (`git add -p`;
+  --color-only keeps the line count git requires). `bin/delta-pager`
+  (`~/bin`; the `~` is expanded by git's shell): delta has no per-mode
+  syntax theme, so it picks `--dark|--light` and `--syntax-theme='Solarized
+  (<mode>)'` from tmux's `@color-mode`, else `~/bin/theme`, else
+  `LC_COLOR_SCHEME`, else dark, plus `--line-numbers --navigate`
+  (`--navigate` jumps with less's next/previous match: `?`/`-` in
+  `.lesskey`). It replaced `bin/git-delta` (`git delta <command>`, the
+  evaluation's opt-in; a link to nothing stays in `~/bin`). lazygit:
+  `git.diffRenderers` (0.66; `|` cycles, the first is the default):
+  "delta", "delta side-by-side" (`--width={{width}}`), `rawGit` "git";
+  `--{{colorScheme}}` is lazygit's answer from the terminal. Test:
+  `test/delta/test.sh` (a home with the repo's `.gitconfig` and the
+  links; git in a `script` pty with `DELTA_PAGER=cat PAGER=cat`; `git
+  diff`, `show`, `add -p`, `df`; lazygit in a private tmux server, `|`
+  three times). delta's line numbers put `⋮` between old and new number;
+  lazygit's borders are `│`. verify.sh `check_delta`, and no `core.pager`
+  without devtools.
+  `delta tui` (or `delta` alone in a repository; experimental, gitu-based)
+  keys: `git/delta.gitconfig` (`~/.config/git/delta.gitconfig`, linked by
+  `install_delta`, included from `.gitconfig`), `[delta]` `bind = <action>
+  <key>`, one key per entry, an action's entries replace its defaults;
+  `feature-key = <feature> <key>` for the renderer hotkeys. Defaults are
+  in the binary's built-in config (`strings`, `[bindings]`; also
+  `~/.config/gitu/config.toml`, not used). Bone 2 as nvim (2026-12-22, the
+  user's keys): `n`/`r` line, `B`/`S` fold/unfold, `(`/`)` half page,
+  `N`/`R` scroll, `Ctrl+n`/`Ctrl+r`, `Alt+n`/`Alt+r`/`Alt+b`, `?`/`-`
+  next/previous match; moved: help `h` only, rebase `a` (so `a a` aborts
+  a rebase), pull requests `A`, apply `t`, cherry-pick `C`, blame `W`,
+  narrower context and smaller image `_`, side-by-side `|`, reword `w` in
+  the rebase list. A key already bound at the top level is refused. Menus
+  have their own keys (unchanged). It reads `~/.gitconfig`, not
+  `GIT_CONFIG_GLOBAL`. Test: `test/delta/test.sh` (tmux: no "Fix these key
+  bindings", `n r S B`, the keys in its `h` help).
 - gh (`install_gh`, step `gh`, devtools; 2026-12-04): the release archive
   (`GH_VERSION`; static Go binary, also AL2; `macOS_arm64.zip` on macOS),
   its man pages into `$PREFIX/share/man/man1` (`gh.1` and `gh-*.1` of the

@@ -1148,10 +1148,9 @@ install_gh() {
     mark_current gh "$GH_VERSION"
 }
 
-# difftastic (difft): structural diffs. x86_64 has a static musl build,
-# aarch64 only a glibc one (glibc 2.18: also AL2). The link provides git's
-# diff.external through the include in .gitconfig, so `git diff` uses difft
-# only where it is installed.
+# difftastic (difft): structural diffs, as `git df` (.gitconfig); git's
+# diffs show in delta. x86_64 has a static musl build, aarch64 only a glibc
+# one (glibc 2.18: also AL2).
 install_difftastic() {
     if ! is_current difftastic "$DIFFTASTIC_VERSION" "$PREFIX/bin/difft"; then
         local target="$RUST_TARGET_LINUX_MUSL"
@@ -1165,13 +1164,12 @@ install_difftastic() {
         install_bin_from "$dir" difft
         mark_current difftastic "$DIFFTASTIC_VERSION"
     fi
-    link "$DOTFILES_DIR/git/difftastic.gitconfig" "$HOME/.config/git/difftastic.gitconfig"
 }
 
-# delta: a pager for git's line diffs, to try next to difftastic. Git's own
-# settings stay: `git delta <command>` (bin/git-delta) runs one command with
-# delta, and lazygit's `|` cycles to it. x86_64 has a static musl build,
-# aarch64 only a glibc one (glibc 2.18: also AL2).
+# delta: git's diff view. The include (git/delta.gitconfig, linked here)
+# makes ~/bin/delta-pager git's pager and `git add -p`'s filter, so git uses
+# delta only where it is installed; lazygit shows it first. x86_64 has a
+# static musl build, aarch64 only a glibc one (glibc 2.18: also AL2).
 install_delta() {
     if ! is_current delta "$DELTA_VERSION" "$PREFIX/bin/delta"; then
         local target="$RUST_TARGET_LINUX_MUSL"
@@ -1186,7 +1184,8 @@ install_delta() {
         mark_current delta "$DELTA_VERSION"
     fi
     gen_zsh_compl delta "$PREFIX/bin/delta" --generate-completion zsh
-    link "$DOTFILES_DIR/bin/git-delta" "$HOME/bin/git-delta"
+    link "$DOTFILES_DIR/bin/delta-pager" "$HOME/bin/delta-pager"
+    link "$DOTFILES_DIR/git/delta.gitconfig" "$HOME/.config/git/delta.gitconfig"
 }
 
 install_uv() {

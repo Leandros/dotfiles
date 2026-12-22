@@ -423,37 +423,14 @@ user_git() {
     GIT_CONFIG_GLOBAL="$HOME/.gitconfig" git "$@"
 }
 
-# difftastic: git diff renders with difft through the include the devtools
-# link provides (.gitconfig names it; git skips a missing include).
+# difftastic: `git df` (.gitconfig alias); `git diff` is git's own (delta
+# pages it), so no diff.external.
 check_difftastic() {
     check_version difft "Difftastic $DIFFTASTIC_VERSION" difft --version
-    check_link "$HOME/.config/git/difftastic.gitconfig" "$D/git/difftastic.gitconfig"
-    check_version "git diff.external" difft user_git config --get diff.external
-    local repo out
-    repo="$(mktemp -d)"
-    user_git -C "$repo" init -q
-    printf 'fn main() {}\n' > "$repo/a.rs"
-    user_git -C "$repo" add a.rs
-    printf 'fn main() { let x = 1; }\n' > "$repo/a.rs"
-    # difft names the file and its language in the header ("a.rs --- Rust").
-    out="$(user_git -C "$repo" diff 2>&1 || true)"
-    if [[ "$out" == *"a.rs --- "*"Rust"* ]]; then ok "git diff: difftastic"; else fail "git diff: $out"; fi
-    out="$(user_git -C "$repo" df 2>&1 || true)"
-    if [[ "$out" == *"a.rs --- "*"Rust"* ]]; then ok "git df: difftastic"; else fail "git df: $out"; fi
-    out="$(user_git -C "$repo" diff --no-ext-diff 2>&1 || true)"
-    if [[ "$out" == *"+fn main() { let x = 1; }"* ]]; then ok "git diff --no-ext-diff: a patch"; else fail "git diff --no-ext-diff: $out"; fi
-    rm -rf "$repo"
-}
-
-# delta: installed and `git delta` linked; git's own pager stays.
-# test/delta/test.sh checks the output in a terminal.
-check_delta() {
-    check_version delta "delta $DELTA_VERSION" delta --version
-    check_link "$HOME/bin/git-delta" "$D/bin/git-delta"
-    if [[ -z "$(user_git config --get core.pager || true)" ]]; then
-        ok "git core.pager unchanged by delta"
+    if [[ -z "$(user_git config --get diff.external || true)" ]]; then
+        ok "no diff.external"
     else
-        fail "git core.pager: $(user_git config --get core.pager)"
+        fail "diff.external: $(user_git config --get diff.external)"
     fi
     local repo out
     repo="$(mktemp -d)"
@@ -461,9 +438,37 @@ check_delta() {
     printf 'fn main() {}\n' > "$repo/a.rs"
     user_git -C "$repo" add a.rs
     printf 'fn main() { let x = 1; }\n' > "$repo/a.rs"
+    # difft names the file and its language in the header ("a.rs --- Rust").
+    out="$(user_git -C "$repo" df 2>&1 || true)"
+    if [[ "$out" == *"a.rs --- "*"Rust"* ]]; then ok "git df: difftastic"; else fail "git df: $out"; fi
+    out="$(user_git -C "$repo" diff 2>&1 || true)"
+    if [[ "$out" == *"+fn main() { let x = 1; }"* ]]; then ok "git diff: a patch"; else fail "git diff: $out"; fi
+    rm -rf "$repo"
+}
+
+# delta: git's pager and `git add -p`'s filter through ~/bin/delta-pager
+# (git/delta.gitconfig), and delta tui's keys. test/delta/test.sh checks the
+# output in a terminal.
+check_delta() {
+    check_version delta "delta $DELTA_VERSION" delta --version
+    check_link "$HOME/bin/delta-pager" "$D/bin/delta-pager"
+    check_link "$HOME/.config/git/delta.gitconfig" "$D/git/delta.gitconfig"
+    # The literal values in git config: git's shell expands the ~.
+    # shellcheck disable=SC2088
+    check_version "git core.pager" "~/bin/delta-pager" user_git config --get core.pager
+    # shellcheck disable=SC2088
+    check_version "git interactive.diffFilter" "~/bin/delta-pager --color-only" \
+        user_git config --get interactive.diffFilter
+    check_version "delta tui keys" "root.move_down_line n" user_git config --get-all delta.bind
+    local repo out
+    repo="$(mktemp -d)"
+    user_git -C "$repo" init -q
+    printf 'fn main() {}\n' > "$repo/a.rs"
+    user_git -C "$repo" add a.rs
+    printf 'fn main() { let x = 1; }\n' > "$repo/a.rs"
     # delta's line numbers: old and new number with ⋮ between them.
-    out="$(user_git -C "$repo" diff --no-ext-diff | delta --line-numbers 2>&1 || true)"
-    if [[ "$out" == *"⋮"* ]]; then ok "delta renders git's diff"; else fail "delta: $out"; fi
+    out="$(user_git -C "$repo" diff | "$HOME/bin/delta-pager" 2>&1 || true)"
+    if [[ "$out" == *"⋮"* ]]; then ok "delta-pager renders git's diff"; else fail "delta-pager: $out"; fi
     rm -rf "$repo"
 }
 
@@ -474,9 +479,15 @@ check_no_devtools() {
     else
         fail "diff.external without devtools: $(user_git config --get diff.external)"
     fi
+    if [[ -z "$(user_git config --get core.pager || true)" ]]; then
+        ok "no core.pager without devtools"
+    else
+        fail "core.pager without devtools: $(user_git config --get core.pager)"
+    fi
     for path in /usr/local/bin/lazygit /usr/local/bin/gh /usr/local/share/zsh-completions/_gh \
-        /usr/local/bin/difft "$HOME/.config/git/difftastic.gitconfig" \
-        /usr/local/bin/delta /usr/local/share/zsh-completions/_delta "$HOME/bin/git-delta" \
+        /usr/local/bin/difft \
+        /usr/local/bin/delta /usr/local/share/zsh-completions/_delta "$HOME/bin/delta-pager" \
+        "$HOME/.config/git/delta.gitconfig" \
         /usr/local/share/man/man1/gh.1 /usr/local/bin/direnv /usr/local/bin/lspmux \
         /usr/local/bin/just /usr/local/bin/typst /usr/local/bin/stylua /usr/local/bin/uncrustify /usr/local/bin/cppman \
         /usr/local/bin/aws /usr/local/aws-cli /usr/local/bin/tofu \
