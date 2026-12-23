@@ -37,7 +37,7 @@ expect() {
 write_stubs() {
     mkdir -p "$STUBS"
     local tool
-    for tool in xidlehook-client xset; do
+    for tool in xidlehook-client xset idle-timeout swaymsg; do
         printf '#!/bin/sh\necho "%s $*" >> "%s"\n' "$tool" "$CALLS" > "$STUBS/$tool"
         chmod +x "$STUBS/$tool"
     done
@@ -83,6 +83,12 @@ main() {
     disables="$(count "$CLIENT --action disable")"
     if [[ "$disables" -ge 3 ]]; then ok "display disables lock and suspend every interval"; else fail "display: disabled $disables times"; fi
     expect "display enables them on exit" "$CLIENT --action enable" "$(tail -n 1 "$CALLS")"
+
+    # X: DPMS blanks the display on its own; display-off is the default.
+    run INT display-off > /dev/null
+    expect "display-off (X): the lock and blanking stay" "0" "$(grep -c -e 'disable$' -e 'timer 0' -e 'xset' "$CALLS" || true)"
+    expect "display-off (X): enables idle suspend on exit" "$CLIENT --action enable --timer 1" "$(tail -n 1 "$CALLS")"
+    expect "display-off (X): swayidle untouched" "0" "$(grep -c -e idle-timeout -e swaymsg "$CALLS" || true)"
 
     rc="$(run HUP)"
     expect "hangup (terminal closed) enables idle suspend" "$CLIENT --action enable --timer 1" "$(tail -n 1 "$CALLS")"
@@ -152,10 +158,22 @@ test_sway() {
         "systemd-inhibit --what=idle:sleep ${why}no idle suspend, lock or blanking sleep infinity" "$(cat "$CALLS")"
     if holder_gone; then ok "sway: display: inhibitor released on exit"; else fail "sway: display: inhibitor still held"; fi
 
+    # display-off: no suspend; swayidle turns the outputs off in place of it
+    # while this runs, and the normal swayidle and the outputs come back.
+    rc="$(run_sway INT display-off)"
+    expect "sway: display-off: Ctrl-C exit code" "130" "$rc"
+    expect "sway: display-off: swayidle with outputs off, a sleep inhibitor, then back" \
+        "idle-timeout start display-off|systemd-inhibit --what=sleep ${why}no idle suspend, display off when idle sleep infinity|idle-timeout start|swaymsg output * power on" \
+        "$(paste -sd'|' "$CALLS")"
+    if holder_gone; then ok "sway: display-off: inhibitor released on exit"; else fail "sway: display-off: inhibitor still held"; fi
+    run_sway HUP display-off > /dev/null
+    expect "sway: display-off: hangup restores swayidle and the outputs" \
+        "idle-timeout start|swaymsg output * power on" "$(tail -n 2 "$CALLS" | paste -sd'|')"
+
     rc="$(run_sway HUP)"
     expect "sway: hangup exit code" "129" "$rc"
     if holder_gone; then ok "sway: hangup releases the inhibitor"; else fail "sway: hangup: inhibitor still held"; fi
-    expect "sway: no xidlehook or xset" "" "$(grep -v '^systemd-inhibit' "$CALLS" || true)"
+    expect "sway: no xidlehook or xset, swayidle untouched" "" "$(grep -v '^systemd-inhibit' "$CALLS" || true)"
 
     touch "$TMP/inhibit-fails"
     rc="$(run_sway INT)"

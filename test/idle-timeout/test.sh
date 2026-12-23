@@ -90,6 +90,17 @@ test_start() {
         "swayidle|-w|timeout|300|loginctl lock-session|timeout|720|systemctl suspend|$SWAYIDLE_LOCKER" \
         "$(calls swayidle)"
 
+    # caffeinate display-off: the display turns off in place of the suspend,
+    # on again at the first input. Quoted: swayidle runs it in sh.
+    expect "sway start display-off: exit 0, quiet" "0" "$(run sway start display-off)"
+    expect "sway display-off: outputs off at the suspend time" \
+        "swayidle|-w|timeout|300|loginctl lock-session|timeout|720|swaymsg \"output * power off\"|resume|swaymsg \"output * power on\"|$SWAYIDLE_LOCKER" \
+        "$(calls swayidle)"
+    # X blanks with DPMS on its own: the timers stay.
+    run x start display-off > /dev/null
+    expect "X start display-off: xidlehook as usual" "$XIDLEHOOK_5_12" "$(calls xidlehook)"
+    expect "start with an unknown mode: usage" "2" "$(run sway start bogus | cut -d' ' -f1)"
+
     expect "xrdp start: exit 0, quiet" "0" "$(run xrdp start)"
     expect "xrdp: no daemon" "" "$(calls 'xidlehook\|swayidle')"
 

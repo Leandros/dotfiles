@@ -16,14 +16,22 @@
 #
 # Closing the lid and `pwr sleep` still suspend.
 #
+# With `display-off` the display still turns off when idle: in X DPMS
+# blanks it on its own (as without an argument).
 # In sway (SWAYSOCK set) a logind inhibitor does it, held by
 # systemd-inhibit while this runs. swayidle skips its timeouts while an
 # idle inhibitor exists, and since systemd 257 logind also refuses the
 # owner's `systemctl suspend` while a sleep inhibitor blocks it: idle
 # suspend, but also `pwr sleep`. Closing the lid still suspends.
+# Nothing in sway turns the outputs off but the suspend, so with
+# `display-off` swayidle runs again (idle-timeout start display-off) with
+# `output * power off` at the suspend time, on again at the first input; on
+# exit the normal swayidle and the outputs come back.
 #
-# Usage: caffeinate           no idle suspend
-#        caffeinate display   no idle suspend, lock or screen blanking
+# Usage: caffeinate               no idle suspend
+#        caffeinate display       no idle suspend, lock or screen blanking
+#        caffeinate display-off   no idle suspend; the screen locks and the
+#                                 display turns off when idle
 #
 set -euo pipefail
 
@@ -33,9 +41,12 @@ readonly SOCKET="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/xidlehook.sock"
 readonly SUSPEND_TIMER=1
 # The timers to hold off: the suspend timer, or all (empty) with display.
 TIMERS=("--timer" "$SUSPEND_TIMER")
-readonly USAGE="usage: caffeinate [display]"
+readonly USAGE="usage: caffeinate [display | display-off]"
 readonly MESSAGE="no idle suspend" DISPLAY_MESSAGE="no idle suspend, lock or blanking"
+readonly DISPLAY_OFF_MESSAGE="no idle suspend, display off when idle"
 SLEEP_PID=""
+# sway with display-off: swayidle runs in that mode until cleanup.
+SWAYIDLE_DISPLAY_OFF=""
 
 die() { printf 'caffeinate: %s\n' "$*" >&2; exit 1; }
 
@@ -47,6 +58,11 @@ cleanup() {
     trap '' INT TERM HUP
     # Ctrl-C reaches the whole process group, so sleep is often gone already.
     if [[ -n "$SLEEP_PID" ]]; then kill "$SLEEP_PID" 2>/dev/null || true; fi
+    if [[ -n "$SWAYIDLE_DISPLAY_OFF" ]]; then
+        idle-timeout start || true
+        # Off while idle; a signal from elsewhere can end this then.
+        swaymsg "output * power on" >/dev/null 2>&1 || true
+    fi
     is_sway || timers enable || true
     echo "caffeinate: idle suspend on again"
 }
@@ -56,10 +72,17 @@ cleanup() {
 # reaches only this script, and cleanup stops it.
 inhibit() {
     local what="sleep" why="$MESSAGE"
-    if [[ -n "$1" ]]; then
-        what="idle:sleep"
-        why="$DISPLAY_MESSAGE"
-    fi
+    case "$1" in
+        display)
+            what="idle:sleep"
+            why="$DISPLAY_MESSAGE"
+            ;;
+        display-off)
+            why="$DISPLAY_OFF_MESSAGE"
+            SWAYIDLE_DISPLAY_OFF=1
+            idle-timeout start display-off || echo "caffeinate: idle-timeout failed, the display stays on" >&2
+            ;;
+    esac
     systemd-inhibit --what="$what" --who=caffeinate --why="$why" sleep infinity &
     SLEEP_PID=$!
     echo "caffeinate: $why; Ctrl-C to stop"
@@ -73,9 +96,9 @@ timers() {
 }
 
 main() {
-    local display=""
-    case "${1:-}" in
-        "")      ;;
+    local mode="${1:-}" display=""
+    case "$mode" in
+        "" | display-off) ;;
         display) display=1; TIMERS=() ;;
         *)       die "$USAGE" ;;
     esac
@@ -88,11 +111,13 @@ main() {
     trap 'exit 129' HUP
 
     if is_sway; then
-        inhibit "$display"
+        inhibit "$mode"
     fi
     timers disable || echo "caffeinate: xidlehook not running, no idle suspend to stop" >&2
     if [[ -n "$display" ]]; then
         echo "caffeinate: $DISPLAY_MESSAGE; Ctrl-C to stop"
+    elif [[ "$mode" == display-off ]]; then
+        echo "caffeinate: $DISPLAY_OFF_MESSAGE; Ctrl-C to stop"
     else
         echo "caffeinate: $MESSAGE; Ctrl-C to stop"
     fi

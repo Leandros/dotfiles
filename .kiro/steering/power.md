@@ -26,7 +26,20 @@ Topic file of the dotfiles steering; `dotfiles.md` has the workflow, bootstrap a
   daemon of the calling session; from a tty it applies at the next login.
   Bare `idle-timeout` shows the times in use.
   caffeinate disables its timers again every interval, as a restart turns
-  them on. Test: `test/idle-timeout/test.sh`. xidlehook (cargo, desktop) runs both
+  them on. `start display-off` (sway; 2026-12-22): the suspend timeout
+  becomes `swaymsg "output * power off"` with `resume` power on (quoted:
+  swayidle runs it in sh); X keeps its timers (DPMS blanks on its own).
+  `caffeinate display-off` (the user: the display never slept with
+  caffeinate, as in sway only the suspend turns the outputs off): sleep
+  inhibitor as without an argument, `idle-timeout start display-off`
+  first, and on exit `idle-timeout start` and `output * power on` (a
+  signal can end it while the outputs are off). An `idle-timeout set`
+  meanwhile brings back the normal swayidle: the display stays on until
+  caffeinate starts again. Each power change is an output event: `bar
+  watch` reopens the bars once at blanking and once at wake (no loop).
+  `idle-why` shows "display off after N min" and names it as the reason
+  for no idle suspend. Edit `bin/caffeinate` through a new file and `mv`:
+  a running caffeinate (bash reads scripts as it goes) keeps its inode. Test: `test/idle-timeout/test.sh`. xidlehook (cargo, desktop) runs both
   timers, `--not-when-audio --not-when-fullscreen --detect-sleep`: timer 0
   `loginctl lock-session` after the lock minutes, timer 1 `systemctl
   suspend` after the difference (timers chain). Socket

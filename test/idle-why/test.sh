@@ -225,6 +225,17 @@ test_sway_no_daemon() {
         "  - sway-audio-idle-inhibit does not run: playing audio does not keep the session awake"
     lacks "sway: streams do not matter without it" "speech-dispatcher"
 
+    # caffeinate display-off: the outputs turn off in place of the suspend.
+    reset
+    # shellcheck disable=SC2088
+    proc 101 WAYLAND_DISPLAY=wayland-1 swayidle -w timeout 600 'loginctl lock-session' \
+        timeout 900 'swaymsg "output * power off"' resume 'swaymsg "output * power on"' lock '~/bin/pwr lock'
+    run sway
+    has "sway: display-off timeout" "Idle daemon: swayidle (pid 101): lock after 10 min, display off after 15 min"
+    has "sway: display-off in place of suspend" \
+        "  - swayidle (pid 101) turns the display off in place of the suspend (caffeinate display-off)"
+    lacks "sway: display-off is not a missing idle.conf" "has no suspend timeout"
+
     reset
     run sway
     has "sway: no swayidle" "Idle daemon: none"

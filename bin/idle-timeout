@@ -23,8 +23,10 @@
 #        idle-timeout set LOCK [SUSPEND]   minutes; SUSPEND (kept when not
 #                                          given) must be after LOCK
 #        idle-timeout reset                back to ~/.config/idle.conf
-#        idle-timeout start                start the idle daemon (.xprofile,
-#                                          sway-autostart)
+#        idle-timeout start [display-off]  start the idle daemon (.xprofile,
+#                                          sway-autostart); display-off (sway,
+#                                          caffeinate display-off): the display
+#                                          turns off in place of the suspend
 #
 set -euo pipefail
 
@@ -37,6 +39,7 @@ readonly MINUTES_PATTERN='^[1-9][0-9]*$'
 # swayidle runs its commands in sh, which expands the tilde.
 # shellcheck disable=SC2088
 readonly LOCK_CMD='~/bin/pwr lock'
+readonly OUTPUTS_OFF='swaymsg "output * power off"' OUTPUTS_ON='swaymsg "output * power on"'
 
 LOCK="" SUSPEND=""
 
@@ -94,8 +97,11 @@ show() {
 
 # Stops this session's daemon (pkill-display: another session keeps its
 # own) and starts it again with the times; detached, so closing the
-# terminal that ran `set` does not end it.
+# terminal that ran `set` does not end it. With display-off ($1) sway's
+# outputs turn off at the suspend time (on again at the first input); X
+# blanks with DPMS on its own, its timers stay.
 start() {
+    local mode="${1:-}"
     in_session || return 0
     is_xrdp && return 0
     load
@@ -103,10 +109,13 @@ start() {
         "$PKILL_DISPLAY" -x swayidle >/dev/null 2>&1 || true
         local timeouts=()
         if [[ -n "$LOCK" && -n "$SUSPEND" ]]; then
-            timeouts=(
-                timeout $((LOCK * SECONDS_PER_MINUTE)) 'loginctl lock-session'
-                timeout $((SUSPEND * SECONDS_PER_MINUTE)) 'systemctl suspend'
-            )
+            timeouts=(timeout $((LOCK * SECONDS_PER_MINUTE)) 'loginctl lock-session')
+            if [[ "$mode" == display-off ]]; then
+                # Quoted: swayidle runs it in sh.
+                timeouts+=(timeout $((SUSPEND * SECONDS_PER_MINUTE)) "$OUTPUTS_OFF" resume "$OUTPUTS_ON")
+            else
+                timeouts+=(timeout $((SUSPEND * SECONDS_PER_MINUTE)) 'systemctl suspend')
+            fi
         fi
         setsid -f swayidle -w ${timeouts[@]+"${timeouts[@]}"} lock "$LOCK_CMD" before-sleep "$LOCK_CMD" \
             >/dev/null 2>&1
@@ -153,7 +162,10 @@ main() {
         show)  [[ $# -le 1 ]] || usage; show ;;
         set)   [[ $# -ge 2 && $# -le 3 ]] || usage; set_times "$2" "${3:-}" ;;
         reset) [[ $# -eq 1 ]] || usage; rm -f "$OVERRIDE"; load; applied ;;
-        start) [[ $# -eq 1 ]] || usage; start ;;
+        start)
+            [[ $# -eq 1 || ($# -eq 2 && "$2" == display-off) ]] || usage
+            start "${2:-}"
+            ;;
         *)     usage ;;
     esac
 }

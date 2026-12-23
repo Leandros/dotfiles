@@ -155,13 +155,14 @@ kind() {
     case "$1" in
         *suspend*|*hibernate*) echo suspend ;;
         *lock*)                echo lock ;;
+        *"power off"*)         echo display-off ;;
     esac
 }
 
 joined() { local IFS=,; printf '%s' "$*" | sed 's/,/, /g'; }
 
 check_swayidle() {
-    local pids pid i lock="" suspend="" times
+    local pids pid i lock="" suspend="" display_off="" times
     mapfile -t pids < <(procs swayidle)
     if [[ ${#pids[@]} -eq 0 ]]; then
         echo "Idle daemon: none"
@@ -176,6 +177,8 @@ check_swayidle() {
             case "$(kind "${ARGS[i + 2]}")" in
                 lock)    lock=1; times+="${times:+, }lock after $(minutes "${ARGS[i + 1]}")" ;;
                 suspend) suspend=1; times+="${times:+, }suspend after $(minutes "${ARGS[i + 1]}")" ;;
+                # idle-timeout start display-off (caffeinate display-off).
+                display-off) display_off=1; times+="${times:+, }display off after $(minutes "${ARGS[i + 1]}")" ;;
                 *)       times+="${times:+, }'${ARGS[i + 2]}' after $(minutes "${ARGS[i + 1]}")" ;;
             esac
             i=$((i + 2))
@@ -186,7 +189,11 @@ check_swayidle() {
     which="swayidle (pid $(joined "${pids[@]}"))"
     why="(no ~/.config/idle.conf at its start? idle-timeout)"
     [[ -n "$lock" ]] || LOCK_BLOCKS+=("$which has no lock timeout $why")
-    [[ -n "$suspend" ]] || SUSPEND_BLOCKS+=("$which has no suspend timeout $why")
+    if [[ -z "$suspend" && -n "$display_off" ]]; then
+        SUSPEND_BLOCKS+=("$which turns the display off in place of the suspend (caffeinate display-off)")
+    elif [[ -z "$suspend" ]]; then
+        SUSPEND_BLOCKS+=("$which has no suspend timeout $why")
+    fi
 }
 
 check_xidlehook() {
