@@ -3,12 +3,15 @@
 # block-tooltips BLOCK - hover text of the battery, volume or vpn block,
 # empty without details. The network blocks have net-info. The eww bar
 # runs it only while that block is hovered, for that block alone (each
-# block asks other programs: upower, pactl, tailscale).
+# block asks other programs: upower, pactl, tailscale, netbird).
 #
 set -euo pipefail
 
 readonly TIMEOUT_S=2
 readonly SYSFS="${BLOCK_TOOLTIPS_SYSFS:-/sys}"
+# NetBird's WireGuard interface (its default name), which NetworkManager
+# lists as a connection too (as ~/bin/i3status-kb).
+readonly NETBIRD_IFACE="wt0"
 
 battery_tooltip() {
     local bat
@@ -27,11 +30,13 @@ battery_tooltip() {
 }
 
 # Active NetworkManager VPN and WireGuard connections (the bar cuts long
-# names), then Tailscale's addresses. `nmcli -t` escapes ":" and "\".
+# names; not NetBird's interface), then Tailscale's and NetBird's
+# addresses. `nmcli -t` escapes ":" and "\".
 vpn_tooltip() {
     local line name ips
     if command -v nmcli >/dev/null; then
         while IFS= read -r line; do
+            [[ "$line" == "$NETBIRD_IFACE:wireguard" ]] && continue
             case "${line##*:}" in
                 vpn|wireguard)
                     name="${line%:*}"
@@ -41,9 +46,23 @@ vpn_tooltip() {
             esac
         done < <(timeout "$TIMEOUT_S" nmcli -t -f NAME,TYPE connection show --active 2>/dev/null || true)
     fi
-    command -v tailscale >/dev/null || return 0
-    ips="$(timeout "$TIMEOUT_S" tailscale ip 2>/dev/null | paste -sd ' ')" || return 0
-    [[ -n "$ips" ]] && printf 'Tailscale: %s\n' "$ips"
+    if command -v tailscale >/dev/null; then
+        ips="$(timeout "$TIMEOUT_S" tailscale ip 2>/dev/null | paste -sd ' ')" || ips=""
+        [[ -n "$ips" ]] && printf 'Tailscale: %s\n' "$ips"
+    fi
+    netbird_tooltip
+    return 0
+}
+
+# NetBird's own addresses while its daemon is connected, without the
+# prefix length (its peers have addresses of their own).
+netbird_tooltip() {
+    local ips
+    command -v netbird >/dev/null || return 0
+    ips="$(timeout "$TIMEOUT_S" netbird status --json 2>/dev/null | jq -r '
+        select(.daemonStatus == "Connected")
+        | [.netbirdIp, .netbirdIpv6 | select(. != null and . != "") | sub("/.*"; "")] | join(" ")' 2>/dev/null)" || return 0
+    [[ -n "$ips" ]] && printf 'NetBird: %s\n' "$ips"
     return 0
 }
 

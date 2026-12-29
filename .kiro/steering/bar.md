@@ -40,7 +40,14 @@ Topic file of the dotfiles steering; `dotfiles.md` has the workflow, bootstrap a
   the watcher pings the daemon every `BAR_ALIVE_CHECK_S` (5 s); one that
   does not answer is replaced and the bars reopen (2026-11, sway: eww
   0.6's tray crashed with SIGSEGV in `libdbusmenu` `root_changed` after a
-  resume, and the bar stayed gone). Scripts in `scripts/`:
+  resume, and the bar stayed gone). Log: `$XDG_RUNTIME_DIR/eww/<display>.log`
+  (`wayland-1.log`, `display0.log`): the watcher's messages (timestamped:
+  a daemon that does not answer, or does not come up) and the daemon's
+  output. eww writes `~/.cache/eww/*.log` only when started from a
+  terminal, so before (2026-12-29) a daemon that died across a resume
+  left no core, no log and no message, and restarts failed for a minute
+  unseen. Trimmed in place to its last quarter past `BAR_LOG_MAX_BYTES`
+  (1 MiB; tmpfs), at each daemon start and alive check. Scripts in `scripts/`:
   `status-blocks` reads `~/bin/i3status-kb` (own process group: it exits
   with `kill 0`) and keys the blocks by name: the bar draws each block in
   its own widget, in i3status order, hidden while missing. No `for` over
@@ -123,7 +130,10 @@ Topic file of the dotfiles steering; `dotfiles.md` has the workflow, bootstrap a
   `i3-workspaces` gives each workspace `suffix`, the name after its
   number, cut to 10 unless focused; the "down" network block is hidden
   while the other one is up (`block :hide`); the VPN tooltip lists the
-  NetworkManager VPN names. Never `:limit-width` in the bar: it turns on
+  NetworkManager VPN names (not NetBird's `wt0`), then `Tailscale:`
+  (`tailscale ip`) and `NetBird:` (its own IPv4 and IPv6 without prefix
+  length, jq over `netbird status --json`, only while connected).
+  Never `:limit-width` in the bar: it turns on
   GTK ellipsizing, which also shrinks a label below its limit, and the
   `centerbox` (both sides `expand`) then gave the status side half the
   bar and cut every block to about 7 characters. All details,

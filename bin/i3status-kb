@@ -7,7 +7,7 @@
 # A "PWR: <mode>" block after it shows the power mode from `pwr mode`.
 # A "☀: <percent>" block after that shows the screen brightness, and a
 # "VPN: <connection>" block the active NetworkManager VPN or WireGuard
-# connection and Tailscale (green), or "VPN: off". "ST: <state>" after it
+# connection, Tailscale and NetBird (green), or "VPN: off". "ST: <state>" after it
 # is Syncthing's (idle, percent done, off).
 # A left click on the wireless or ethernet block opens nmrs-gui, on the
 # volume block pavucontrol.
@@ -26,12 +26,15 @@ readonly PWR="$HOME/bin/pwr"
 readonly MODE_BLOCK_NAME="power_mode"
 readonly BACKLIGHT_BLOCK_NAME="backlight"
 readonly VPN_BLOCK_NAME="vpn"
+# NetBird's WireGuard interface (its default name). NetworkManager lists
+# it as an external WireGuard connection named after the device.
+readonly NETBIRD_IFACE="wt0"
 readonly SYNCTHING_STATUS="$HOME/bin/syncthing-status"
 readonly SYNCTHING_BLOCK_NAME="syncthing"
 # i3status color_good (~/.config/i3status/config).
 readonly COLOR_GOOD="#859900"
 # The bar asks every few seconds; it must not block on a stuck daemon
-# (NetworkManager, tailscaled).
+# (NetworkManager, tailscaled, netbird).
 readonly NMCLI_TIMEOUT_S=2
 readonly SYSFS="${I3STATUS_KB_SYSFS:-/sys}"
 # i3status cannot request clicks itself; i3bar only sends them when the
@@ -72,13 +75,16 @@ json_escape() {
 }
 
 # First active NetworkManager connection of type vpn (OpenVPN and other
-# plugins) or wireguard, and Tailscale when its backend runs. `nmcli -t`
-# escapes ":" and "\" in names with a backslash. Empty without either.
+# plugins) or wireguard, Tailscale when its backend runs and NetBird when
+# its daemon is connected (not again as NetworkManager's connection of its
+# interface). `nmcli -t` escapes ":" and "\" in names with a backslash.
+# Empty without any of them.
 vpn_block() {
     local names=() sources=0 active line name status joined="" n
     if active="$(timeout "$NMCLI_TIMEOUT_S" nmcli -t -f NAME,TYPE connection show --active 2>/dev/null)"; then
         sources=1
         while IFS= read -r line; do
+            [[ "$line" == "$NETBIRD_IFACE:wireguard" ]] && continue
             case "${line##*:}" in
                 vpn|wireguard)
                     name="${line%:*}"
@@ -95,6 +101,13 @@ vpn_block() {
         sources=1
         status="$(timeout "$NMCLI_TIMEOUT_S" tailscale status --json 2>/dev/null)" || true
         [[ "$status" =~ \"BackendState\":\ *\"Running\" ]] && names+=("Tailscale")
+    fi
+    # NetBird too. Its peers have a "status" of their own: only the
+    # daemon's daemonStatus counts.
+    if command -v netbird >/dev/null; then
+        sources=1
+        status="$(timeout "$NMCLI_TIMEOUT_S" netbird status --json 2>/dev/null)" || true
+        [[ "$status" =~ \"daemonStatus\":\ *\"Connected\" ]] && names+=("NetBird")
     fi
     [[ "$sources" -eq 1 ]] || return 0
     if [[ ${#names[@]} -eq 0 ]]; then

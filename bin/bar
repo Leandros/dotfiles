@@ -22,6 +22,12 @@
 # ~/.config/eww. Only this display's watcher is replaced
 # (~/bin/pkill-display).
 #
+# Log (on sway eww/wayland-1.log): the watcher's messages and the eww
+# daemon's output. eww writes its own log (~/.cache/eww) only when started
+# from a terminal; started from here, its errors went to /dev/null, and a
+# daemon that died left no trace. Trimmed in place to its last quarter
+# past BAR_LOG_MAX_BYTES.
+#
 # Usage: bar          start (again: a new daemon, which reads the config,
 #                     and a new watcher, which opens the bars)
 #        bar watch    the watcher (started by bar)
@@ -31,6 +37,7 @@ set -euo pipefail
 readonly EWW="${BAR_EWW:-eww}"
 readonly SOURCE="${BAR_EWW_CONFIG:-$HOME/.config/eww}"
 CONFIG=""
+LOG=""
 # i3bar is 34 px high with its font (Menlo 10) at 144 dpi.
 readonly BASE_DPI=144 BASE_HEIGHT=34 X_DEFAULT_DPI=96
 readonly RETRY_S="${BAR_RETRY_S:-1}"
@@ -39,11 +46,23 @@ readonly OPEN_TRIES=3 SIZE_CHECK_S="${BAR_SIZE_CHECK_S:-1}"
 readonly OPEN_TIMEOUT_S="${BAR_OPEN_TIMEOUT_S:-10}" SETTLE_S="${BAR_SETTLE_S:-1}"
 # How often the watcher checks that the daemon still answers.
 readonly ALIVE_CHECK_S="${BAR_ALIVE_CHECK_S:-5}"
-readonly DAEMON_WAIT_TRIES=50
+readonly DAEMON_WAIT_TRIES="${BAR_DAEMON_WAIT_TRIES:-50}"
+readonly LOG_MAX_BYTES="${BAR_LOG_MAX_BYTES:-1048576}"
 readonly PKILL="${BAR_PKILL:-$HOME/bin/pkill-display}"
 readonly WM_MSG="$HOME/bin/wm-msg"
 
 eww_() { "$EWW" -c "$CONFIG" "$@"; }
+
+log() { printf '%s bar: %s\n' "$(date '+%F %T')" "$*" >&2; }
+
+# In place: the daemon and the watcher keep appending to the same file.
+trim_log() {
+    local size kept
+    size="$(stat -c %s "$LOG" 2>/dev/null)" || return 0
+    [[ "$size" -gt "$LOG_MAX_BYTES" ]] || return 0
+    kept="$(tail -c "$((LOG_MAX_BYTES / 4))" "$LOG" | tail -n +2)"
+    printf '%s\n' "$kept" > "$LOG"
+}
 
 is_sway() { [[ -n "${SWAYSOCK:-}" ]]; }
 
@@ -115,14 +134,16 @@ sway_bars_ok() {
 # no daemon (not up yet, or busy in a reload) forks one of its own; that
 # one took the socket, the old one kept its bars, and close-all and kill
 # reached only one of them. So open runs with --no-daemonize, and only
-# this function starts a daemon.
+# this function starts a daemon. Its output goes to the log.
 start_daemon() {
     local i
-    eww_ daemon >/dev/null 2>&1 || true
+    trim_log
+    eww_ daemon >>"$LOG" 2>&1 || true
     for ((i = 0; i < DAEMON_WAIT_TRIES; i++)); do
         eww_ ping >/dev/null 2>&1 && return 0
         sleep 0.1
     done
+    log "the new eww daemon does not answer"
 }
 
 # A new daemon. Every eww process of this config goes first, a stray
@@ -143,7 +164,7 @@ open_bars_checked() {
         bars_ok && return 0
         [[ "$i" -lt "$OPEN_TRIES" ]] && restart_daemon
     done
-    echo "bar: no single bar with a height on every output after $OPEN_TRIES tries" >&2
+    log "no single bar with a height on every output after $OPEN_TRIES tries"
 }
 
 # One bar per active output; the tray on the primary one, else the first
@@ -209,8 +230,9 @@ watch() {
                     while read -r -t "$SETTLE_S" _; do :; done
                     open_bars_checked
                 elif [[ "$rc" -gt 128 ]]; then
+                    trim_log
                     daemon_alive && continue
-                    echo "bar: the eww daemon does not answer; starting a new one" >&2
+                    log "the eww daemon does not answer; starting a new one"
                     restart_daemon
                     open_bars_checked
                 else
@@ -228,8 +250,9 @@ main() {
         exit 1
     fi
     CONFIG="$(display_config)"
+    LOG="$CONFIG.log"
     case "${1:-}" in
-        watch) watch; return ;;
+        watch) exec >>"$LOG" 2>&1; watch; return ;;
         "") ;;
         *) echo "usage: bar [watch]" >&2; exit 1 ;;
     esac

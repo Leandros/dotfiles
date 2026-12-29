@@ -151,6 +151,12 @@ case "$1" in
 esac
 EOF
     printf '#!/bin/sh\necho 100.64.0.1\n' > "$STUBS/tailscale"
+    # `netbird status --json`: one line; the state from TMP/netbird.
+    cat > "$STUBS/netbird" <<EOF
+#!/bin/sh
+printf '{"peers":{"details":[{"status":"Connected","netbirdIp":"10.213.0.9"}]},"daemonStatus":"%s","netbirdIp":"10.213.0.1/16","netbirdIpv6":"fd44::1/64"}\n' "\$(cat "$TMP/netbird")"
+EOF
+    echo Connected > "$TMP/netbird"
     # The default output among several sinks (pactl of PipeWire).
     cat > "$STUBS/pactl" <<'EOF'
 #!/bin/sh
@@ -159,7 +165,7 @@ case "$*" in
     "list sinks") printf 'Sink #1\n\tName: alsa_output.hdmi\n\tDescription: HDMI 1 Output\nSink #2\n\tName: alsa_output.speaker\n\tDescription: HD Audio Speaker\n' ;;
 esac
 EOF
-    chmod +x "$STUBS/upower" "$STUBS/tailscale" "$STUBS/pactl"
+    chmod +x "$STUBS/upower" "$STUBS/tailscale" "$STUBS/netbird" "$STUBS/pactl"
     mkdir -p "$TMP/sys/class/power_supply/BAT0"
     echo 80 > "$TMP/sys/class/power_supply/BAT0/charge_control_end_threshold"
 
@@ -168,28 +174,31 @@ EOF
         "$(BLOCK_TOOLTIPS_SYSFS="$TMP/sys" run "$SCRIPTS/block-tooltips" battery | paste -sd '|')"
     # NetworkManager VPN and WireGuard connections by name (the bar cuts
     # the block at 24 characters); `nmcli -t` escapes ":" and "\".
-    printf '#!/bin/sh\nprintf "%%s\\n" "Luke Wi-Fi:802-11-wireless" "ragnarlab\\\\:office:wireguard" "lo:loopback" "corp:vpn"\n' \
+    printf '#!/bin/sh\nprintf "%%s\\n" "Luke Wi-Fi:802-11-wireless" "ragnarlab\\\\:office:wireguard" "lo:loopback" "wt0:wireguard" "corp:vpn"\n' \
         > "$STUBS/nmcli"
     chmod +x "$STUBS/nmcli"
-    expect "vpn tooltip: NetworkManager connections and Tailscale" \
-        "VPN: ragnarlab:office|VPN: corp|Tailscale: 100.64.0.1" "$(run "$SCRIPTS/block-tooltips" vpn | paste -sd '|')"
+    # wt0: NetBird's interface, which NetworkManager lists too.
+    expect "vpn tooltip: NetworkManager connections, Tailscale and NetBird" \
+        "VPN: ragnarlab:office|VPN: corp|Tailscale: 100.64.0.1|NetBird: 10.213.0.1 fd44::1" \
+        "$(run "$SCRIPTS/block-tooltips" vpn | paste -sd '|')"
     printf '#!/bin/sh\nexit 0\n' > "$STUBS/nmcli"
-    expect "vpn tooltip" "Tailscale: 100.64.0.1" "$(run "$SCRIPTS/block-tooltips" vpn)"
+    echo Idle > "$TMP/netbird"
+    expect "vpn tooltip: NetBird only while connected" "Tailscale: 100.64.0.1" "$(run "$SCRIPTS/block-tooltips" vpn)"
     expect "volume tooltip: the default output" "Output: HD Audio Speaker" "$(run "$SCRIPTS/block-tooltips" volume)"
     # One block asks only its own program.
     : > "$CALLS"
-    for prog in upower tailscale; do
+    for prog in upower tailscale netbird; do
         printf '#!/bin/sh\necho "%s $*" >> "%s"\n' "$prog" "$CALLS" > "$STUBS/$prog"
     done
     run "$SCRIPTS/block-tooltips" volume >/dev/null
-    expect "volume tooltip runs neither upower nor tailscale" "" "$(cat "$CALLS")"
+    expect "volume tooltip runs neither upower, tailscale nor netbird" "" "$(cat "$CALLS")"
     if grep -qF '(block :name "volume" (tooltip (text-tip :text volume_tip)' "$YUCK" &&
         grep -qF ':run-while {hover == "volume"} "scripts/block-tooltips volume")' "$YUCK"; then
         ok "volume block has the tooltip, polled only while hovered"
     else
         fail "volume block has no tooltip polled while hovered"
     fi
-    rm -f "$STUBS/pactl" "$STUBS/upower" "$STUBS/tailscale" "$STUBS/nmcli"
+    rm -f "$STUBS/pactl" "$STUBS/upower" "$STUBS/tailscale" "$STUBS/netbird" "$STUBS/nmcli" "$TMP/netbird"
 }
 
 test_net_info() {
@@ -630,24 +639,56 @@ EOF
     # The daemon dies while no output changes (eww's tray crashed in
     # libdbusmenu): after the first bars it stops answering until a new
     # `eww daemon`. The watcher notices, starts one and opens the bars.
+    # The daemon's output (eww writes it to its own log only from a
+    # terminal) goes to the display's log, with the watcher's messages.
     cat > "$STUBS/eww" <<EOF
 #!/bin/sh
 echo "eww \$*" >> "$CALLS"
 case "\$*" in
     *" ping") [ -e "$TMP/dead" ] && exit 1 ;;
-    *" daemon") rm -f "$TMP/dead" ;;
+    *" daemon") rm -f "$TMP/dead"; echo "daemon stderr" >&2 ;;
     *" update hover=") [ -e "$TMP/died" ] || touch "$TMP/died" "$TMP/dead" ;;
 esac
 exit 0
 EOF
     : > "$CALLS"
     rm -f "$TMP/x-gone" "$TMP/dead" "$TMP/died"
+    local log="$TMP/run/eww/display7.log"
+    # Over BAR_LOG_MAX_BYTES (400): trimmed in place to its last quarter.
+    printf 'old line %s\n' $(seq 1 50) > "$log"
     touch "$TMP/hold"
-    XFT_DPI=144 BAR_RETRY_S=0 BAR_SIZE_CHECK_S=0 BAR_ALIVE_CHECK_S=0.2 run timeout 5 "$BAR" watch || true
+    XFT_DPI=144 BAR_RETRY_S=0 BAR_SIZE_CHECK_S=0 BAR_ALIVE_CHECK_S=0.2 BAR_LOG_MAX_BYTES=400 \
+        run timeout 5 "$BAR" watch || true
     rm -f "$TMP/hold"
     expect "dead daemon: a new one" "$cfg kill;pkill-display -f eww -c $TMP/run/eww/display7 ;$cfg daemon" \
         "$(grep -E ' (kill|daemon)$|^pkill-display -f eww' "$CALLS" | paste -sd ';')"
     expect "dead daemon: bars opened again" "2" "$(grep -c ' close-all' "$CALLS")"
+    expect "dead daemon: the watcher logs it" "1" "$(grep -c ' bar: the eww daemon does not answer; starting a new one$' "$log")"
+    expect "dead daemon: the daemon's output in the log" "1" "$(grep -c '^daemon stderr$' "$log")"
+    expect "log trimmed: old lines gone" "0" "$(grep -c '^old line 1$' "$log")"
+    if [[ "$(stat -c %s "$log")" -le 400 ]]; then
+        ok "log trimmed below its limit"
+    else
+        fail "log not trimmed: $(stat -c %s "$log") bytes"
+    fi
+
+    # Started, the daemon does not answer: logged, the cause is in its
+    # output.
+    cat > "$STUBS/eww" <<EOF
+#!/bin/sh
+echo "eww \$*" >> "$CALLS"
+case "\$*" in *" ping") exit 1 ;; esac
+exit 0
+EOF
+    rm -f "$TMP/x-gone" "$log"
+    touch "$TMP/hold"
+    XFT_DPI=144 BAR_RETRY_S=0 BAR_SIZE_CHECK_S=0 BAR_ALIVE_CHECK_S=0.2 BAR_DAEMON_WAIT_TRIES=2 run timeout 5 "$BAR" watch || true
+    rm -f "$TMP/hold"
+    if grep -q ' bar: the new eww daemon does not answer$' "$log"; then
+        ok "a daemon that does not come up is logged"
+    else
+        fail "a daemon that does not come up is not logged: $(cat "$log")"
+    fi
     stub eww
 
     # One eww daemon per X display (two sessions: local and xrdp). eww

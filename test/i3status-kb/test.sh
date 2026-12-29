@@ -14,7 +14,7 @@ readonly WM_MSG="$HERE/../../bin/wm-msg"
 TMP="$(mktemp -d)"
 readonly TMP
 trap 'rm -rf "$TMP"' EXIT
-readonly CALLS="$TMP/calls" ACTIVE="$TMP/active" TAILSCALE="$TMP/tailscale"
+readonly CALLS="$TMP/calls" ACTIVE="$TMP/active" TAILSCALE="$TMP/tailscale" NETBIRD="$TMP/netbird"
 readonly SETTLE_S=0.5
 FAILED=0
 
@@ -42,11 +42,14 @@ EOF
     # shellcheck disable=SC2016 # $* and $1 belong to the stub.
     printf '#!/bin/sh\necho "kb $*" >> %s\n[ "$1" = show ] && echo us\nexit 0\n' "$CALLS" > "$TMP/home/bin/kb"
     # One field per argument: i3-msg reads options anywhere in its arguments.
+    # One write per line: the kb stub appends "kb show" at the same time.
     local tool
     for tool in i3-msg swaymsg; do
         cat > "$TMP/stubs/$tool" <<EOF
 #!/bin/sh
-{ printf '$tool'; printf '|%s' "\$@"; echo; } >> "$CALLS"
+line='$tool'
+for arg in "\$@"; do line="\$line|\$arg"; done
+printf '%s\n' "\$line" >> "$CALLS"
 EOF
         chmod +x "$TMP/stubs/$tool"
     done
@@ -68,7 +71,16 @@ state="\$(cat "$TAILSCALE")"
 printf '{\n  "Version": "1.90.0",\n  "BackendState": "%s",\n  "Peer": {}\n}\n' "\$state"
 EOF
     echo none > "$TAILSCALE"
-    chmod +x "$TMP/stubs/i3status" "$TMP/home/bin/kb" "$TMP/stubs/nmcli" "$TMP/stubs/tailscale"
+    # netbird prints its daemonStatus from NETBIRD (on one line, as
+    # `netbird status --json`); "none" makes it fail like a stopped daemon.
+    cat > "$TMP/stubs/netbird" <<EOF
+#!/bin/sh
+state="\$(cat "$NETBIRD")"
+[ "\$state" = none ] && exit 1
+printf '{"peers":{"details":[{"status":"Connected"}]},"daemonStatus":"%s","netbirdIp":"10.213.0.1/16"}\n' "\$state"
+EOF
+    echo none > "$NETBIRD"
+    chmod +x "$TMP/stubs/i3status" "$TMP/home/bin/kb" "$TMP/stubs/nmcli" "$TMP/stubs/tailscale" "$TMP/stubs/netbird"
 }
 
 click() {
@@ -164,7 +176,22 @@ main() {
     expect "Tailscale alone" \
         "[$kb,{\"name\":\"vpn\",\"full_text\":\"VPN: Tailscale\",\"color\":\"#859900\"},$wireless]" \
         "$(status_line "")"
+    echo Connected > "$NETBIRD"
+    printf 'Wired:802-3-ethernet\nProtonVPN DE#853:wireguard\n' > "$ACTIVE"
+    expect "NetBird after Tailscale" \
+        "[$kb,{\"name\":\"vpn\",\"full_text\":\"VPN: ProtonVPN DE#853, Tailscale, NetBird\",\"color\":\"#859900\"},$wireless]" \
+        "$(status_line "")"
+    # NetworkManager lists NetBird's interface as a WireGuard connection of
+    # its own (external, named after the device): not a second VPN.
+    printf 'Wired:802-3-ethernet\nwt0:wireguard\n' > "$ACTIVE"
     echo Stopped > "$TAILSCALE"
+    expect "NetBird alone, its interface not listed again" \
+        "[$kb,{\"name\":\"vpn\",\"full_text\":\"VPN: NetBird\",\"color\":\"#859900\"},$wireless]" \
+        "$(status_line "")"
+    # A peer's "Connected" does not count: only the daemon's own state.
+    echo Idle > "$NETBIRD"
+    expect "stopped Tailscale and idle NetBird are off" "[$kb,$vpn_off,$wireless]" "$(status_line "")"
+    echo none > "$NETBIRD"
     expect "stopped Tailscale is off" "[$kb,$vpn_off,$wireless]" "$(status_line "")"
 
     # ~/bin/syncthing-status: its text after the VPN; no block when it
@@ -179,13 +206,16 @@ main() {
     echo none > "$TAILSCALE"
 
     echo fail > "$ACTIVE"
-    # Only the stubs and basic tools on PATH: a real tailscale must not count.
+    # Only the stubs and basic tools on PATH: a real tailscale or netbird
+    # must not count.
     mv "$TMP/stubs/tailscale" "$TMP/tailscale.off"
+    mv "$TMP/stubs/netbird" "$TMP/netbird.off"
     mkdir -p "$TMP/sysbin"
     local tool
     for tool in env bash timeout grep mkfifo mktemp rm sleep cat; do ln -sf "$(command -v "$tool")" "$TMP/sysbin/$tool"; done
-    expect "no VPN block without NetworkManager and Tailscale" "[$kb,$wireless]" "$(SYSTEM_PATH="$TMP/sysbin" status_line "")"
+    expect "no VPN block without NetworkManager, Tailscale and NetBird" "[$kb,$wireless]" "$(SYSTEM_PATH="$TMP/sysbin" status_line "")"
     mv "$TMP/tailscale.off" "$TMP/stubs/tailscale"
+    mv "$TMP/netbird.off" "$TMP/stubs/netbird"
 
     exit "$FAILED"
 }
