@@ -2914,20 +2914,26 @@ local spec = {
             { silent = true, buffer = bufnr, desc = "LSP: Hover" }
           )
           -- The docs of the item under the cursor. Local: the browser
-          -- (openDocs, local docs if installed). Over ssh or mosh (no local
-          -- browser): the web URL (local docs are files on this host) into
-          -- the + register, which the OSC 52 or tmux provider carries to the
-          -- local terminal.
+          -- (local docs if built, else the web page). Over ssh or mosh (no
+          -- local browser): the web URL (local docs are files on this host)
+          -- into the + register, which the OSC 52 or tmux provider carries
+          -- to the local terminal. Not :RustLsp openDocs: it takes a null
+          -- local URL (vim.NIL, truthy) for a URI and errors.
           local function rust_docs()
             local remote = env_set("SSH_TTY")
               or env_set("SSH_CONNECTION")
               or (vim.fn.has("mac") == 0 and not env_set("DISPLAY") and not env_set("WAYLAND_DISPLAY"))
-            if not remote then return vim.cmd.RustLsp("openDocs") end
             local params = vim.lsp.util.make_position_params(0, client.offset_encoding)
             client:request("experimental/externalDocs", params, function(_, res)
-              -- Older rust-analyzer: the web URL alone.
-              local url = type(res) == "string" and res or (type(res) == "table" and res.web or nil)
+              -- Older rust-analyzer: the web URL alone. A URL it does not
+              -- know (no target dir, workspace not loaded yet) is null.
+              local web = type(res) == "string" and res or (type(res) == "table" and res.web or nil)
+              local file = type(res) == "table" and res["local"] or nil
+              if type(web) ~= "string" then web = nil end
+              if type(file) ~= "string" or remote or not vim.uv.fs_stat(vim.uri_to_fname(file)) then file = nil end
+              local url = file or web
               if not url then return vim.notify("No docs for the item under the cursor", vim.log.levels.WARN) end
+              if not remote then return vim.ui.open(url) end
               vim.fn.setreg("+", url)
               vim.notify("Docs URL copied: " .. url)
             end, bufnr)

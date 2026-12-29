@@ -8,6 +8,10 @@
 # URL (the local docs are files on the remote host) into the + register,
 # which the OSC 52 or tmux provider carries to the local terminal.
 #
+# rust-analyzer answers null for a URL it does not know (no local docs
+# path, or before the workspace is loaded): the JSON null is vim.NIL, which
+# is truthy. A faked answer checks the map skips it and opens the other URL.
+#
 # Opens a throwaway crate with the repo's .vim.init.lua; records the URL
 # given to vim.ui.open and the text a fake clipboard provider gets. Stub
 # xdg-open and sensible-browser come first on PATH, so no browser opens.
@@ -45,23 +49,42 @@ EOF
         chmod +x "$STUBS/$name"
     done
     # Writes "ui.open <url>", "clipboard <text>", "nothing", "no map" or
-    # "no client".
+    # "no client", then "error <message>" if an error was shown.
+    # \$FAKE_DOCS (local|web|none): rust-analyzer answers null for the other
+    # URL (none: for both).
     cat > "$CHECK" <<EOF
-local function finish(text) vim.fn.writefile({ text }, "$OUT"); vim.cmd("qa!") end
+local function finish(text)
+  local err = vim.v.errmsg ~= "" and (" error " .. vim.v.errmsg:gsub("\n", " ")) or ""
+  vim.fn.writefile({ text .. err }, "$OUT"); vim.cmd("qa!")
+end
 vim.cmd("edit $CRATE/src/main.rs")
 if not vim.wait(60000, function() return #vim.lsp.get_clients({ bufnr = 0, name = "rust-analyzer" }) > 0 end, 200) then
   return finish("no client")
 end
 local map = vim.fn.maparg("<leader>K", "n", false, true)
 if not map.callback and (map.rhs or "") == "" then return finish("no map") end
+local fake = os.getenv("FAKE_DOCS")
+if fake then
+  local client = vim.lsp.get_clients({ bufnr = 0, name = "rust-analyzer" })[1]
+  local request = client.request
+  client.request = function(self, method, params, handler, bufnr)
+    if method ~= "experimental/externalDocs" then return request(self, method, params, handler, bufnr) end
+    local res = { ["local"] = vim.NIL, web = vim.NIL }
+    if fake == "local" then res["local"] = "file://$CRATE/Cargo.toml#fake-local" end
+    if fake == "web" then res.web = "https://docs.rs/fake-web" end
+    vim.schedule(function() handler(nil, res) end)
+    return true, 1
+  end
+end
 local url
 vim.ui.open = function(u) url = u end
 local function clip() return vim.fn.filereadable("$CLIP") == 1 and vim.fn.readfile("$CLIP")[1] or nil end
 vim.api.nvim_win_set_cursor(0, { 2, 21 }) -- on Vec in Vec::new()
+vim.v.errmsg = "" -- errors of the config's startup are not the map's
 -- rust-analyzer answers externalDocs once it has loaded std: retry.
 for _ = 1, 40 do
   vim.api.nvim_feedkeys(vim.keycode("<leader>K"), "x", false)
-  if vim.wait(3000, function() return url ~= nil or clip() ~= nil end, 100) then break end
+  if vim.wait(3000, function() return url ~= nil or clip() ~= nil end, 100) or fake == "none" then break end
 end
 finish(url and ("ui.open " .. url) or clip() and ("clipboard " .. clip()) or "nothing")
 EOF
@@ -87,7 +110,9 @@ run() {
 # $1: description; $2: the check's result; $3: its expected prefix; $4: a
 # part of the URL.
 expect_url() {
-    if [[ "$2" == "$3 "*"$4"* ]]; then ok "$1"; else fail "$1: want '$3 ...$4...', got '$2'"; fi
+    if [[ "$2" == *" error "* ]]; then fail "$1: an error: $2"
+    elif [[ "$2" == "$3"*"$4"* ]]; then ok "$1"
+    else fail "$1: want '$3 ...$4...', got '$2'"; fi
     if [[ -s "$TMP/opened" ]]; then fail "$1: an opener ran: $(sort -u "$TMP/opened")"; fi
 }
 
@@ -102,6 +127,14 @@ main() {
         "$(run SSH_TTY=/dev/pts/9 SSH_CONNECTION="10.0.0.2 5000 10.0.0.1 22")" "clipboard" "https://doc.rust-lang.org/"
     expect_url "no display (mosh): the web URL in the clipboard" \
         "$(run)" "clipboard" "struct.Vec.html"
+    expect_url "local (display), no local docs: vim.ui.open with the web URL" \
+        "$(run WAYLAND_DISPLAY=wayland-test FAKE_DOCS=web)" "ui.open" "https://docs.rs/fake-web"
+    expect_url "local (display), no web URL: vim.ui.open with the local docs" \
+        "$(run WAYLAND_DISPLAY=wayland-test FAKE_DOCS=local)" "ui.open" "#fake-local"
+    expect_url "ssh, no web URL: nothing, no error" \
+        "$(run SSH_TTY=/dev/pts/9 FAKE_DOCS=local)" "nothing" ""
+    expect_url "local (display), no docs: nothing, no error" \
+        "$(run WAYLAND_DISPLAY=wayland-test FAKE_DOCS=none)" "nothing" ""
     exit "$FAILED"
 }
 

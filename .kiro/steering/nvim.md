@@ -262,9 +262,13 @@ Topic file of the dotfiles steering; `dotfiles.md` has the workflow, bootstrap a
   menu, `RustLsp codeaction`: wrong case, never worked) took `caw`/`ca(`:
   removed. Test: `test/nvim-code-action-check/test.sh` (rustc's
   `while_true` fix "use `loop`: `loop`" after two lines added above it).
-- Docs in the browser: `:RustLsp openDocs` (rustaceanvim: local docs if
-  built, else the web page), on `<leader>K` (as cppman in C++ buffers) and
-  `<leader>do`. `tools.open_url` is `vim.ui.open` (2026-12-21): xdg-open
+- Docs in the browser: `experimental/externalDocs` (local docs if built,
+  else the web page) through `vim.ui.open`, on `<leader>K` (as cppman in C++
+  buffers) and `<leader>do`. Not `:RustLsp openDocs` (2026-12-28): rust-analyzer
+  answers null for a URL it does not know (no target dir, or before the
+  workspace is loaded), the null is `vim.NIL` (truthy), and rustaceanvim
+  (fork and upstream) passes `"vim.NIL"` to `uri_to_fname`: "URI must
+  contain a scheme". The map takes only string URLs. `tools.open_url` is `vim.ui.open` (2026-12-21): xdg-open
   (macOS open), the desktop's default browser; rustaceanvim's own opener
   tried sensible-browser first ($BROWSER, x-www-browser on Debian/Ubuntu;
   `.zshrc` sets `BROWSER` to Chrome). On sway xdg-open is generic: the
@@ -278,7 +282,8 @@ Topic file of the dotfiles steering; `dotfiles.md` has the workflow, bootstrap a
   lemonade) was rejected (the user: a local daemon is too much; mosh
   forwards no sockets). Test: `test/nvim-rust-docs/test.sh` (throwaway
   crate, rust-analyzer; stub openers on PATH, a fake `g:clipboard`; local,
-  ssh and no-display cases). The config's own `RustOpenDocs` was removed (2026-12-03): with
+  ssh and no-display cases; `FAKE_DOCS` fakes answers with a null URL and
+  fails on any error shown). The config's own `RustOpenDocs` was removed (2026-12-03): with
   `vim.lsp.config` the `commands` table holds client command handlers, not
   user commands, so it was never callable (`CargoReload` has its own user
   command).
