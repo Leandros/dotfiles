@@ -7,7 +7,8 @@
 #     focus stays on VMware or moves between other windows;
 #   - release (fedora:45, Xvfb): a client that holds the pointer grab, as
 #     VMware Workstation does while the guest has the input, sees a motion
-#     outside its window; with no point outside, nothing moves.
+#     outside its window; with no point outside (fullscreen), it sees
+#     VMware's release hotkey, Ctrl+Alt, pressed and let go, and no motion.
 #
 # Needs docker for the X part.
 #
@@ -116,7 +117,7 @@ export DISPLAY=:5
 for _ in $(seq 50); do python3 -I -c 'from Xlib import display; display.Display()' 2>/dev/null && break; sleep 0.1; done
 cat > /tmp/grabber.py <<'PY'
 import sys
-from Xlib import X, display
+from Xlib import X, XK, display
 w_width, w_height = int(sys.argv[1]), int(sys.argv[2])
 d = display.Display()
 root = d.screen().root
@@ -125,13 +126,21 @@ w.set_wm_class("vmware", "Vmware")
 w.map()
 d.sync()
 status = w.grab_pointer(False, X.PointerMotionMask, X.GrabModeAsync, X.GrabModeAsync, X.NONE, X.NONE, X.CurrentTime)
+w.grab_keyboard(False, X.GrabModeAsync, X.GrabModeAsync, X.CurrentTime)
 print("grab", status == X.GrabSuccess, flush=True)
 d.sync()
+names = {X.KeyPress: "press", X.KeyRelease: "let go"}
 while True:
     e = d.next_event()
     if e.type == X.MotionNotify:
         print("motion", e.root_x, e.root_y, flush=True)
         break
+    if e.type in names:
+        keysym = d.keycode_to_keysym(e.detail, 0)
+        label = {XK.XK_Control_L: "Control_L", XK.XK_Alt_L: "Alt_L"}.get(keysym, keysym)
+        print("key", names[e.type], label, flush=True)
+        if e.type == X.KeyRelease and keysym == XK.XK_Control_L:
+            break
 PY
 echo "== partial"
 timeout 5 python3 -I /tmp/grabber.py 3066 1845 > /tmp/partial.out &
@@ -167,10 +176,13 @@ test_release() {
     # Bottom right, the corner VMware's window does not cover.
     expect "release: motion outside VMware's window" "motion 3071 1919" "$(grep '^motion' <<< "$partial")"
     expect "window covers the screen: no motion" "" "$(grep '^motion' <<< "$full" || true)"
+    expect "window covers the screen: Ctrl+Alt pressed and let go" \
+        "key press Control_L|key press Alt_L|key let go Alt_L|key let go Control_L" \
+        "$(grep '^key' <<< "$full" | paste -sd '|')"
     if grep -q 'release failed' <<< "$full"; then
         fail "release fails when no point is outside: $full"
     else
-        ok "release succeeds without a point outside (nothing to do)"
+        ok "release succeeds without a point outside"
     fi
 }
 

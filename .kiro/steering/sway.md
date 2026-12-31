@@ -313,9 +313,13 @@ Topic file of the dotfiles steering; `dotfiles.md` has the workflow, bootstrap a
     `release`: one XTest motion (`python3-xlib`) to a corner of the X
     screen no VMware window covers; the grabbing VMware gets it and lets
     go (tested live). Xwayland ignores `XWarpPointer` (`xdotool
-    mousemove`). No corner free (VMware covers the screen): nothing.
+    mousemove`). No corner free (VMware in fullscreen covers the screen;
+    2026-12-31, it had done nothing, so fullscreen kept the grab and synced
+    no clipboard): XTest Ctrl+Alt press and release, VMware's default
+    release hotkey (`pref.keyboardAndMouse.vmHotKey` unset); without a grab
+    the focused X window gets two bare modifiers.
     Test: `test/vmware-ungrab/test.sh` (fake swaymsg; Xvfb in fedora:45
-    with a grabbing client).
+    with a grabbing client; full-screen client sees the keys).
     VMware's Edit > Paste types the text as keys, mapped with the host's
     Bone 2 layout. Test: `test/xwayland-satellite-patch/test.sh` (fedora:45,
     release download, patch, build, the patch's integration test only:

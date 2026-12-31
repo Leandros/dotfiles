@@ -9,13 +9,17 @@ keeps the grab, and with it misses both clipboard copies: guest to host
 happens when it lets go, host to guest when it grabs again.
 
   vmware-ungrab watch     follow sway's focus events (~/bin/sway-autostart)
-  vmware-ungrab release   move the X pointer outside VMware's windows
+  vmware-ungrab release   move the X pointer outside VMware's windows, or
+                          press VMware's release hotkey
 
 release sends one XTest motion to a corner of the X screen that no VMware
 window covers: a grabbing client gets it wherever it goes, and VMware lets
-go. Xwayland ignores a plain pointer warp. With no such corner (VMware
-covers the whole screen) it does nothing. The real cursor stays where it
-is: X's pointer moves on the next motion over an X window.
+go. Xwayland ignores a plain pointer warp. With no such corner (VMware in
+fullscreen covers the whole screen) it presses and lets go of VMware's
+release hotkey, Ctrl+Alt (the default), through XTest: the grabbing VMware
+gets the keys and lets go; without a grab they reach the focused X window
+as two bare modifiers. The real cursor stays where it is: X's pointer moves
+on the next motion over an X window.
 """
 import json
 import os
@@ -24,6 +28,8 @@ import sys
 
 # VMware's X11 class; xwayland-satellite makes it the app_id.
 VMWARE_CLASS = "vmware"
+# VMware's default release hotkey (pref.keyboardAndMouse.vmHotKey unset).
+RELEASE_HOTKEY = ("Control_L", "Alt_L")
 # Tests replace the release with a command.
 RELEASE_COMMAND = os.environ.get("VMWARE_UNGRAB_RELEASE")
 
@@ -60,7 +66,7 @@ def release():
     if RELEASE_COMMAND:
         subprocess.run([RELEASE_COMMAND], check=False)
         return
-    from Xlib import X, display
+    from Xlib import X, XK, display
     from Xlib.ext import xtest
 
     d = display.Display()
@@ -85,7 +91,12 @@ def release():
             xtest.fake_input(d, X.MotionNotify, x=x, y=y)
             d.sync()
             return
-    print("vmware-ungrab: VMware covers the whole X screen; grab kept", file=sys.stderr)
+    keycodes = [d.keysym_to_keycode(XK.string_to_keysym(name)) for name in RELEASE_HOTKEY]
+    for keycode in keycodes:
+        xtest.fake_input(d, X.KeyPress, keycode)
+    for keycode in reversed(keycodes):
+        xtest.fake_input(d, X.KeyRelease, keycode)
+    d.sync()
 
 
 def watch():
