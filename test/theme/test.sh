@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
 #
-# Runs bin/theme with stubs for xrdb, gsettings, i3-msg and swaymsg and
+# Runs bin/theme with stubs for xrdb, gsettings, busctl, i3-msg and swaymsg and
 # checks the X resources, the color-scheme and the i3 reload; the sway
 # colors (~/.config/sway.d/theme.conf) and fuzzel colors
 # (~/.local/state/theme/fuzzel.ini) in both sessions, and the sway reload
 # without xrdb. Also checks that the i3 and sway configs fall back to the
-# dark palette.
+# dark palette. A switch asks xdg-desktop-portal for the color-scheme
+# before it changes it (a crashed portal backend starts again in time to
+# pass the change on), restore does not, and a failing portal changes
+# nothing else.
 #
 # Usage: test/theme/test.sh
 #
@@ -51,6 +54,13 @@ EOF
 echo "xrdb \$*" >> "$CALLS"
 cat > "$RESOURCES"
 EOF
+    # busctl fails with BUSCTL_FAIL=1 (no portal).
+    cat > "$STUBS/busctl" <<EOF
+#!/bin/sh
+echo "busctl \$*" >> "$CALLS"
+[ "\${BUSCTL_FAIL:-0}" != 1 ]
+EOF
+    chmod +x "$STUBS/busctl"
     local tool
     for tool in i3-msg swaymsg; do
         cat > "$STUBS/$tool" <<EOF
@@ -186,6 +196,22 @@ resource() { sed -n "s/^i3wm\.$1: //p" "$RESOURCES"; }
 
 gtk_ini() { cat "$TMP/config/gtk-$1/settings.ini"; }
 
+# The portal read and the color-scheme change, in call order.
+portal_calls() { grep -E '^(busctl|gsettings set)' "$CALLS" | sed 's/^\(busctl\|gsettings set\).*ReadOne.*/portal read/; s/^gsettings set.*/gsettings set/'; }
+
+test_portal() {
+    run "'prefer-light'" dark > /dev/null
+    expect "dark: the portal is read before the color-scheme changes" $'portal read\ngsettings set' "$(portal_calls)"
+    run "'prefer-dark'" toggle > /dev/null
+    expect "toggle: the portal is read before the color-scheme changes" $'portal read\ngsettings set' "$(portal_calls)"
+    run "'prefer-dark'" restore > /dev/null
+    expect "restore: no portal read" "gsettings set" "$(portal_calls)"
+    SESSION_ENV=(BUSCTL_FAIL=1)
+    run "'prefer-dark'" light > /dev/null
+    SESSION_ENV=()
+    expect "no portal: light still sets the color-scheme" "'prefer-light'" "$(cat "$SCHEME")"
+}
+
 main() {
     write_stubs
 
@@ -245,6 +271,7 @@ main() {
     done < <(sed -n 's/^set_from_resource \$\([A-Za-z0-9]*\) i3wm\.[A-Za-z0-9]* \(#[0-9a-f]*\)$/\1 \2/p' "$I3_CONFIG")
     expect "i3 config reads every themed color" "9" "$count"
 
+    test_portal
     test_sway
     exit "$FAILED"
 }

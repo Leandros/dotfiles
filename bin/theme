@@ -13,7 +13,8 @@
 # It also sets the freedesktop color-scheme, which Firefox and GTK 4 apps
 # read through xdg-desktop-portal, and gtk-application-prefer-dark-theme for
 # GTK 3 and plain GTK 4 apps, which read settings.ini when they start
-# (running ones keep their theme). The gsettings key keeps the choice, and
+# (running ones keep their theme). A switch first reads the color-scheme
+# through the portal (see wake_portal). The gsettings key keeps the choice, and
 # ~/.xprofile runs `theme restore` before i3 starts.
 #
 # Usage: theme dark|light   switch
@@ -36,6 +37,8 @@ readonly WM_MSG="$HOME/bin/wm-msg"
 readonly SWAY_THEME="$HOME/.config/sway.d/theme.conf"
 readonly SWAY_CONFIG="$HOME/.config/sway/config"
 readonly FUZZEL_THEME="$HOME/.local/state/theme/fuzzel.ini"
+# A starting portal backend answers in well under a second.
+readonly PORTAL_TIMEOUT_S=3
 readonly GREEN="#859900" ORANGE="#cb4b16"
 # fuzzel colors as the window titles (client.* in the i3 config): entries
 # as unfocused ones, the selection as the focused one. Values are palette
@@ -156,6 +159,19 @@ set_gtk() {
     done
 }
 
+# Reads the color-scheme through xdg-desktop-portal before a switch. The
+# portal's backend (xdg-desktop-portal-gtk) passes changes on to Firefox;
+# it crashed once (2026-12-31, SIGSEGV in libglycin) and Firefox missed
+# every switch after. The read starts a dead backend by D-Bus activation;
+# one started after the change has no change to pass on. Not on restore:
+# no change, and at login the portal must not start before the session's
+# environment is imported. No portal or no busctl: nothing.
+wake_portal() {
+    busctl --user --timeout="$PORTAL_TIMEOUT_S" call org.freedesktop.portal.Desktop \
+        /org/freedesktop/portal/desktop org.freedesktop.portal.Settings \
+        ReadOne ss org.freedesktop.appearance color-scheme >/dev/null 2>&1 || true
+}
+
 # Dark unless light was chosen: "default" (no preference) is the i3 fallback.
 show() {
     if [[ "$(gsettings get "$SCHEMA" "$KEY" 2>/dev/null)" == "'prefer-light'" ]]; then
@@ -188,8 +204,9 @@ apply() {
 
 main() {
     case "${1:-}" in
-        dark|light) apply "$1" ;;
+        dark|light) wake_portal; apply "$1" ;;
         toggle)
+            wake_portal
             if [[ "$(show)" == dark ]]; then apply light; else apply dark; fi
             ;;
         show)    show ;;
