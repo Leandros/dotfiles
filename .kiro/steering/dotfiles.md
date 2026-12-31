@@ -142,6 +142,12 @@ Report, Main.
   indices; Up/Down as CSI and SS3, Space, Enter); `prompt_categories` maps
   them to names. Tests run it in a pseudo terminal with `script -qec` and
   piped keys. Tested on bash 3.2, 4.2 and 5.2 (docker `bash:<ver>`).
+  Rows are cut to the terminal width (`stty size` at each draw, `...` at
+  the cut; 2026-12-31): a wrapped row took two lines, the redraw went up
+  one per row and left copies of the rows above. Busybox `stty size`
+  (the `bash:<ver>` images are Alpine) prints nothing at 0 rows, as
+  `script`'s pty starts: the test sets `stty rows 24 cols 40`. The host
+  has no `script`: run the test in fedora:45 (`util-linux-script`).
 - bash 4.2 (AL2) fails on `"${a[@]}"` of an empty array under `set -u`; use
   `${a[@]+"${a[@]}"}`.
 - Ask all prompts in `main` before the installs, so a run does not stall

@@ -634,7 +634,7 @@ readonly KEY_ENTER=""
 # Let the user pick from the labels in $@ with Up/Down, Space and Enter.
 # Draws on stderr; prints the picked indices on stdout.
 menu_select() {
-    local n=$# cursor=0 i key rest mark arrow out="" drawn=0
+    local n=$# cursor=0 i key rest mark arrow row size cols out="" drawn=0
     local labels=("$@") picked=()
     for ((i = 0; i < n; i++)); do
         picked[i]=0
@@ -643,6 +643,12 @@ menu_select() {
     echo "Up/Down: move  Space: select  Enter: confirm" >&2
     while true; do
         # Draw over the last list: cursor up n lines, then clear each line.
+        # A row wider than the terminal would wrap onto a second line, and
+        # the n lines up would leave copies of the rows above: cut each row
+        # to the width, read at each draw (a resize). No width: no cut.
+        size="$(stty size 2>/dev/null)" || size=""
+        cols="${size#* }"
+        [[ "$cols" =~ ^[0-9]+$ ]] || cols=0
         if (( drawn )); then
             printf '%s[%dA' "$ESC" "$n" >&2
         fi
@@ -652,7 +658,13 @@ menu_select() {
             arrow=" "
             if (( picked[i] )); then mark="x"; fi
             if (( i == cursor )); then arrow=">"; fi
-            printf '\r%s%s [%s] %s\n' "$CLEAR_LINE" "$arrow" "$mark" "${labels[i]}" >&2
+            row="$arrow [$mark] ${labels[i]}"
+            # One column spare: a full row leaves the cursor in the last
+            # column, where some terminals wrap at the newline.
+            if (( cols > 4 && ${#row} > cols - 1 )); then
+                row="${row:0:cols - 4}..."
+            fi
+            printf '\r%s%s\n' "$CLEAR_LINE" "$row" >&2
         done
 
         IFS= read -rsn1 key || break

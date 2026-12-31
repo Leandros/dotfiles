@@ -177,6 +177,25 @@ else
 fi
 if [[ "$out" == *"> [x] dev tools"* ]]; then ok "Space shows the selection at once"; else fail "no [x] after Space: $out"; fi
 
+# A row wider than the terminal wrapped onto a second line: the redraw went
+# up one line per row, too few, and left copies of the rows above. Each row
+# must fit the terminal (40 columns), the cut marked with "...".
+out="$(in_terminal " $DOWN$ENTER" "stty rows 24 cols 40; DISTRO=fedora DISTRO_MAJOR=43; echo CAT=\$(prompt_categories).")"
+# shellcheck disable=SC2001 # a regex (escape sequences): no ${var//} for it.
+rows="$(sed $'s/\033\\[[0-9;]*[A-Za-z]//g' <<< "$out" | grep -a '\[[ x]\]' || true)"
+long="$(awk 'length($0) > 39' <<< "$rows")"
+if [[ -n "$rows" && -z "$long" ]]; then
+    ok "narrow terminal: every row fits"
+else
+    fail "narrow terminal: rows wider than 39 columns: ${long:-no rows: $out}"
+fi
+if grep -qx '  \[x\] dev tools (lazygit, gh, diffta\.\.\.' <<< "$rows"; then
+    ok "narrow terminal: a cut row ends with ..."
+else
+    fail "narrow terminal: no cut dev tools row: $rows"
+fi
+expect "narrow terminal: Space Down Enter" "CAT=devtools." "$(grep -ao 'CAT=[a-z -]*\.' <<< "$out")"
+
 expect "menu Enter: basic only" "CAT=." "$(menu fedora "$ENTER")"
 expect "menu Space: dev tools" "CAT=devtools." "$(menu fedora " $ENTER")"
 expect "menu Down Space: desktop" "CAT=desktop." "$(menu fedora "$DOWN $ENTER")"
