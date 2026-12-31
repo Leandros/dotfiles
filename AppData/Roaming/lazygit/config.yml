@@ -48,6 +48,9 @@ git:
   # binary files have none: lazygit staged a conflicted one at once, with
   # the new base's version, so the replayed commit's change was dropped.
   autoStageResolvedConflicts: false
+  # The background fetch (at start, then every 60 s) asked 1Password's ssh
+  # agent for a key each round: prompts out of nowhere. Fetch by hand (f).
+  autoFetch: false
 os:
   # lazygit's own clipboard library needs xclip, xsel or wl-copy: over ssh
   # it failed ("No clipboard utilities available"). pbcopy is macOS's, or

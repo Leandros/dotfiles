@@ -1,7 +1,7 @@
 ---
 inclusion: fileMatch
-fileMatchPattern: [".zshrc", ".lesskey", "bin/fzf-cache", "bin/pbcopy", "bin/pbpaste", "test/fzf-cache/**", "test/zsh-clipboard/**", "test/lesskey/**", "test/zsh-flash/**", "test/zsh-paste/**", "test/zsh-dbus/**", "AppData/Roaming/lazygit/**", "test/lazygit-clipboard/**", "test/zsh-aws-completion/**"]
-paths: [".zshrc", ".lesskey", "bin/fzf-cache", "bin/pbcopy", "bin/pbpaste", "test/fzf-cache/**", "test/zsh-clipboard/**", "test/lesskey/**", "test/zsh-flash/**", "test/zsh-paste/**", "test/zsh-dbus/**", "AppData/Roaming/lazygit/**", "test/lazygit-clipboard/**", "test/zsh-aws-completion/**"]
+fileMatchPattern: [".zshrc", ".lesskey", "bin/fzf-cache", "bin/pbcopy", "bin/pbpaste", "test/fzf-cache/**", "test/zsh-clipboard/**", "test/lesskey/**", "test/zsh-flash/**", "test/zsh-paste/**", "test/zsh-dbus/**", "AppData/Roaming/lazygit/**", "test/lazygit-clipboard/**", "test/lazygit-autofetch/**", "test/zsh-aws-completion/**"]
+paths: [".zshrc", ".lesskey", "bin/fzf-cache", "bin/pbcopy", "bin/pbpaste", "test/fzf-cache/**", "test/zsh-clipboard/**", "test/lesskey/**", "test/zsh-flash/**", "test/zsh-paste/**", "test/zsh-dbus/**", "AppData/Roaming/lazygit/**", "test/lazygit-clipboard/**", "test/lazygit-autofetch/**", "test/zsh-aws-completion/**"]
 ---
 
 # Shell
@@ -44,6 +44,13 @@ Topic file of the dotfiles steering; `dotfiles.md` has the workflow, bootstrap a
   pane, commit message with quotes, `$`, backtick and a body; with and
   without TMUX in the pane). `~/.zshrc`
   is a rendered copy: changes need bootstrap (`write_zshrc`).
+- lazygit `git.autoFetch: false` (2026-12-31): the background fetch (at
+  start, then every 60 s) asked 1Password's ssh agent (`IdentityAgent` for
+  `Host *`) for a key each round, and the prompt named the "Proxmox Root"
+  key: approval prompts out of nowhere (Dec 27, 29, 31). Fetch by
+  hand (`f`). Test: `test/lazygit-autofetch/test.sh` (lazygit in a private
+  tmux server's pane, ssh remote, `GIT_SSH_COMMAND` records a call; none
+  within 5 s).
 - less keys: `.lesskey` (source format; Bone 2: `b`/`s` scroll left/right,
   `n`/`r` a line, `(`/`)` a page, `?`/`-` next/previous match), linked on
   every machine (`install_lesskey`). less 582+ reads `~/.lesskey`
